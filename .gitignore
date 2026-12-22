@@ -43,3 +43,4 @@ Thumbs.db
 # Sensitive application configs
 application.properties
 application.yml
+application.yaml

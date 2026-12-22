@@ -1,0 +1,25 @@
+# Changelog
+
+## Unreleased — 2.0 development
+
+### Phase 2 — Architecture and API quality
+
+- Reorganized the monolith into domain-oriented packages and added executable architecture boundary rules.
+- Introduced typed immutable request/response records, validated inputs, stable bounded pages, centralized errors and request correlation.
+- Added canonical /v1 API routes and deprecated aliases with equivalent authorization.
+- Fixed category product paging and admin all-order listing; isolated image provider access and validated image content, size and secure delivery URLs.
+- Removed unused interfaces, payment strategy placeholders, dead repository queries and argument logging remnants; disabled open-in-view.
+- Upgraded to maintained Spring Boot 4.1.4 with compatible framework, JSON, JWT, OpenAPI and Cloudinary dependencies.
+- Added real-MySQL contract, image and architecture regression tests.
+
+### Phase 1 — Security and authentication
+
+- External signing configuration and short-lived access credentials tied to database sessions.
+- Rotating hashed refresh credentials, reuse detection, logout and account-wide revocation on password reset.
+- Validated registration and login, purpose-specific email verification and password recovery, and bounded authentication rate limits.
+- Explicit stateless authorization, origin policies and security headers, protected cleanup operations and neutral API errors.
+- Removed credential logging and exposed user security data; protected local configuration from packaging.
+- Updated Spring Boot and selected dependency versions after advisory review.
+- Added unit and actual MySQL authentication/security regression coverage.
+
+The login payload, verify endpoint method and admin cleanup routes have changed; see docs/api/AUTHENTICATION.md. Phase 0 documented the original implementation and prioritized repairs.
