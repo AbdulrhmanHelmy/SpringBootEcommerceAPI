@@ -29,3 +29,5 @@ Aggregate versions protect mutable users, products, carts, wishlists, coupons an
 All entity tables include UTC creation and update timestamps. Legacy rows receive migration-time timestamps where no historical timestamp exists. Sessions and payments use their existing start/date values for creation. The legacy checkout name, currency and coupon terms are reconstructed from available catalog and coupon data because the earlier schema did not store historical values.
 
 V3 adds product SKU and slug uniqueness, an inventory movement ledger, checkout idempotency and shipment tracking, customer-owned shipping addresses and image cleanup operations. Product identifiers remain in historical inventory movements even when a product has been removed from the active catalog.
+
+V4 adds notification outbox and customer inbox with a unique event reference, append-only audit entries and payment settlement/refund timestamps. Indexes cover due outbox events, lease expiry, customer unread state, audit resource lookup, chronological order counts and payment reporting.

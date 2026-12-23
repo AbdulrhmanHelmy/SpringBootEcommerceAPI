@@ -3,6 +3,16 @@ package com.helmy.ecommerce.contract;
 import com.cloudinary.Cloudinary;
 import com.cloudinary.Uploader;
 import com.helmy.ecommerce.auth.SessionService;
+import com.helmy.ecommerce.notification.NotificationDelivery;
+import com.helmy.ecommerce.notification.NotificationOutboxService;
+import com.helmy.ecommerce.notification.NotificationType;
+import com.helmy.ecommerce.notification.NotificationWorker;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.util.AopTestUtils;
+import java.time.ZoneOffset;
 import com.helmy.ecommerce.user.Role;
 import com.helmy.ecommerce.user.User;
 import com.helmy.ecommerce.user.UserRepository;
@@ -75,6 +85,11 @@ class ApiContractIntegrationTest {
     @Autowired UserRepository users;
     @Autowired SessionService sessions;
     @Autowired PasswordEncoder encoder;
+    @Autowired NotificationOutboxService outbox;
+    @Autowired NotificationWorker worker;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired PlatformTransactionManager transactions;
+    @MockitoSpyBean NotificationDelivery delivery;
     @MockitoBean JavaMailSender mailSender;
     @MockitoBean Cloudinary cloudinary;
 
@@ -533,6 +548,116 @@ class ApiContractIntegrationTest {
         mvc.perform(post("/v1/product/admin/images/cleanup").header("Authorization", bearer(admin)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data").value(0));
         verify(uploader, times(2)).destroy(eq("cleanup-id"), anyMap());
+    }
+
+    @Test
+    void notificationOutboxIsAtomicOwnerScopedAndSafeUnderConcurrentDelivery() throws Exception {
+        worker.dispatch();
+        String admin = token(Role.ADMIN);
+        String customer = token(Role.USER);
+        String other = token(Role.USER);
+        long customerId = data(mvc.perform(get("/v1/user").header("Authorization", bearer(customer))).andExpect(status().isOk())).get("id").longValue();
+        long orderId = createNotificationOrder(admin, customer, "EGP");
+        Long eventId = jdbc.queryForObject("SELECT id FROM notification_outbox WHERE order_id=? AND event_type='ORDER_CREATED'", Long.class, orderId);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM customer_notification WHERE outbox_id=?", Long.class, eventId)).isZero();
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var first = pool.submit(worker::dispatch);
+            var second = pool.submit(worker::dispatch);
+            first.get(20, TimeUnit.SECONDS);
+            second.get(20, TimeUnit.SECONDS);
+        }
+        var page = data(mvc.perform(get("/v1/notifications").header("Authorization", bearer(customer))).andExpect(status().isOk()));
+        long notificationId = page.get("items").get(0).get("id").longValue();
+        assertThat(page.get("totalElements").longValue()).isEqualTo(1);
+        mvc.perform(get("/v1/notifications/unread-count").header("Authorization", bearer(customer))).andExpect(jsonPath("$.data").value(1));
+        mvc.perform(put("/v1/notifications/" + notificationId + "/read").header("Authorization", bearer(other))).andExpect(status().isNotFound());
+        for (int attempt = 0; attempt < 2; attempt++) {
+            mvc.perform(put("/v1/notifications/" + notificationId + "/read").header("Authorization", bearer(customer))).andExpect(status().isNoContent());
+        }
+        mvc.perform(get("/v1/notifications/unread-count").header("Authorization", bearer(customer))).andExpect(jsonPath("$.data").value(0));
+        mvc.perform(get("/v1/admin/audit").param("resourceType", "ORDER").param("resourceId", "" + orderId).header("Authorization", bearer(admin)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.items[0].action").value("ORDER_CREATED"))
+                .andExpect(jsonPath("$.data.items[0].actorId").value(customerId));
+        mvc.perform(get("/v1/admin/audit").header("Authorization", bearer(customer))).andExpect(status().isForbidden());
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> new TransactionTemplate(transactions).executeWithoutResult(status -> {
+            outbox.publish(customerId, orderId, NotificationType.ORDER_PROCESSING);
+            throw new IllegalStateException("fixture rollback");
+        }));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification_outbox WHERE order_id=? AND event_type='ORDER_PROCESSING'", Long.class, orderId)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM audit_entry WHERE resource_id=? AND action='ORDER_PROCESSING'", Long.class, orderId)).isZero();
+    }
+
+    @Test
+    void notificationRetryDeadLetterAndLeaseRecoveryAreSafe() throws Exception {
+        worker.dispatch();
+        String admin = token(Role.ADMIN);
+        String customer = token(Role.USER);
+        long orderId = createNotificationOrder(admin, customer, "EGP");
+        Long eventId = jdbc.queryForObject("SELECT id FROM notification_outbox WHERE order_id=? AND event_type='ORDER_CREATED'", Long.class, orderId);
+        NotificationDelivery deliveryTarget = AopTestUtils.getUltimateTargetObject(delivery);
+        doThrow(new IllegalStateException("fixture failure")).when(deliveryTarget).deliver(argThat(event -> event != null && event.getId().equals(eventId)));
+        for (int attempt = 1; attempt <= 5; attempt++) {
+            worker.dispatch();
+            assertThat(jdbc.queryForObject("SELECT attempts FROM notification_outbox WHERE id=?", Integer.class, eventId)).isEqualTo(attempt);
+            assertThat(jdbc.queryForObject("SELECT status FROM notification_outbox WHERE id=?", String.class, eventId)).isEqualTo(attempt == 5 ? "DEAD" : "PENDING");
+            if (attempt < 5) {
+                assertThat(jdbc.queryForObject("SELECT next_attempt_at>UTC_TIMESTAMP(6) FROM notification_outbox WHERE id=?", Boolean.class, eventId)).isTrue();
+                jdbc.update("UPDATE notification_outbox SET next_attempt_at=UTC_TIMESTAMP(6)-INTERVAL 1 SECOND WHERE id=?", eventId);
+            }
+        }
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM customer_notification WHERE outbox_id=?", Long.class, eventId)).isZero();
+        mvc.perform(get("/v1/admin/notifications").param("status", "DEAD").header("Authorization", bearer(admin))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[?(@.id == " + eventId + ")]").isNotEmpty());
+        mvc.perform(post("/v1/admin/notifications/" + eventId + "/retry").header("Authorization", bearer(customer))).andExpect(status().isForbidden());
+        mvc.perform(post("/v1/admin/notifications/" + eventId + "/retry").header("Authorization", bearer(admin))).andExpect(status().isOk());
+        doCallRealMethod().when(deliveryTarget).deliver(any());
+        var expired = outbox.claim().orElseThrow();
+        assertThat(expired.id()).isEqualTo(eventId);
+        jdbc.update("UPDATE notification_outbox SET lease_until=UTC_TIMESTAMP(6)-INTERVAL 1 SECOND WHERE id=?", eventId);
+        var recovered = outbox.claim().orElseThrow();
+        assertThat(recovered.id()).isEqualTo(eventId);
+        assertThat(recovered.token()).isNotEqualTo(expired.token());
+        assertThat(outbox.deliver(expired)).isFalse();
+        assertThat(outbox.deliver(recovered)).isTrue();
+        assertThat(outbox.deliver(recovered)).isFalse();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM customer_notification WHERE outbox_id=?", Long.class, eventId)).isEqualTo(1);
+        mvc.perform(post("/v1/admin/notifications/" + eventId + "/retry").header("Authorization", bearer(admin))).andExpect(status().isConflict());
+    }
+
+    @Test
+    void administrativeReportsSeparateCurrenciesAndRecordRefunds() throws Exception {
+        String admin = token(Role.ADMIN);
+        String customer = token(Role.USER);
+        long orderId = createNotificationOrder(admin, customer, "USD");
+        mvc.perform(post("/v1/payment/test").param("orderId", "" + orderId).header("Authorization", bearer(customer))).andExpect(status().isOk());
+        mvc.perform(post("/v1/payment/test/confirm").param("orderId", "" + orderId).header("Authorization", bearer(customer))).andExpect(status().isOk());
+        String from = LocalDate.now(ZoneOffset.UTC).toString();
+        String to = LocalDate.now(ZoneOffset.UTC).plusDays(1).toString();
+        mvc.perform(get("/v1/admin/reports/commerce").param("from", from).param("to", to).header("Authorization", bearer(customer)))
+                .andExpect(status().isForbidden());
+        var report = data(mvc.perform(get("/v1/admin/reports/commerce").param("from", from).param("to", to).header("Authorization", bearer(admin))).andExpect(status().isOk()));
+        var usd = report.get("payments").valueStream().filter(row -> row.get("currency").asString().equals("USD")).findFirst().orElseThrow();
+        assertThat(usd.get("settled").decimalValue()).isEqualByComparingTo("12.34");
+        assertThat(usd.get("refunded").decimalValue()).isEqualByComparingTo("0.00");
+        assertThat(report.get("topProducts").valueStream().anyMatch(row -> row.get("currency").asString().equals("USD") && row.get("units").longValue() == 1)).isTrue();
+        mvc.perform(put("/v1/orders/" + orderId + "/cancel").header("Authorization", bearer(customer))).andExpect(status().isNoContent());
+        report = data(mvc.perform(get("/v1/admin/reports/commerce").param("from", from).param("to", to).header("Authorization", bearer(admin))).andExpect(status().isOk()));
+        usd = report.get("payments").valueStream().filter(row -> row.get("currency").asString().equals("USD")).findFirst().orElseThrow();
+        assertThat(usd.get("refunded").decimalValue()).isEqualByComparingTo("12.34");
+        assertThat(usd.get("net").decimalValue()).isEqualByComparingTo("0.00");
+        assertThat(report.get("topProducts").valueStream().noneMatch(row -> row.get("currency").asString().equals("USD"))).isTrue();
+        mvc.perform(get("/v1/admin/reports/commerce").param("from", from).param("to", from).header("Authorization", bearer(admin))).andExpect(status().isBadRequest());
+    }
+
+    private long createNotificationOrder(String admin, String customer, String currency) throws Exception {
+        String category = unique("category");
+        createCategory(admin, category);
+        var request = new java.util.HashMap<>(product(category, "Notification fixture", 3, 12.34));
+        request.put("currency", currency);
+        long productId = data(mvc.perform(json(post("/v1/product/admin"), request, admin)).andExpect(status().isCreated())).get("id").longValue();
+        mvc.perform(post("/v1/cart").param("productId", "" + productId).param("quantity", "1").header("Authorization", bearer(customer))).andExpect(status().isOk());
+        return data(mvc.perform(json(post("/v1/orders/checkout"), Map.of("address", "123 Example Street", "phone1", "+201111111111"), customer))
+                .andExpect(status().isCreated())).get("id").longValue();
     }
 
     private long createCategory(String admin, String name) throws Exception {

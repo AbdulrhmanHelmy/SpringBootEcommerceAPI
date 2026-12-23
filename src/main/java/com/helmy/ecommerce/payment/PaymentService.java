@@ -1,5 +1,8 @@
 package com.helmy.ecommerce.payment;
 
+import com.helmy.ecommerce.audit.AuditService;
+import com.helmy.ecommerce.notification.NotificationOutboxService;
+import com.helmy.ecommerce.notification.NotificationType;
 import com.helmy.ecommerce.common.ConflictException;
 import com.helmy.ecommerce.order.Order;
 import com.helmy.ecommerce.order.OrderService;
@@ -9,14 +12,21 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+
 @Service
 public class PaymentService {
     private final PaymentRepository payments;
     private final OrderService orders;
+    private final NotificationOutboxService notifications;
+    private final AuditService audit;
 
-    public PaymentService(PaymentRepository payments, OrderService orders) {
+    public PaymentService(PaymentRepository payments, OrderService orders, NotificationOutboxService notifications, AuditService audit) {
         this.payments = payments;
         this.orders = orders;
+        this.notifications = notifications;
+        this.audit = audit;
     }
 
     @Transactional(readOnly = true)
@@ -74,6 +84,8 @@ public class PaymentService {
             throw new ConflictException("Payment cannot be confirmed");
         }
         payment.setStatus(PaymentStatus.PAID);
+        payment.setSettledAt(LocalDateTime.now(ZoneOffset.UTC));
+        notifications.publish(order.getUser().getId(), order.getId(), NotificationType.PAYMENT_CONFIRMED);
         return PaymentResponse.from(payment);
     }
 
@@ -94,7 +106,10 @@ public class PaymentService {
         if (order.getOrderStatus() != OrderStatus.NEW) {
             throw new ConflictException("Payment method cannot change after fulfillment begins");
         }
-        payment.setMethod(method);
+        if (payment.getMethod() != method) {
+            payment.setMethod(method);
+            audit.record("PAYMENT_METHOD_SELECTED", "ORDER", orderId);
+        }
         return PaymentResponse.from(payments.save(payment));
     }
 }

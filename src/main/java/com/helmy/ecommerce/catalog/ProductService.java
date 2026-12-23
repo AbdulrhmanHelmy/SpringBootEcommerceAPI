@@ -1,5 +1,6 @@
 package com.helmy.ecommerce.catalog;
 
+import com.helmy.ecommerce.audit.AuditService;
 import com.helmy.ecommerce.common.ConflictException;
 import com.helmy.ecommerce.common.Money;
 import com.helmy.ecommerce.common.PageResponse;
@@ -24,13 +25,15 @@ public class ProductService {
     private final ImageService images;
     private final EntityManager entityManager;
     private final InventoryMovementRepository movements;
+    private final AuditService audit;
 
-    public ProductService(ProductRepository products, CategoryRepository categories, ImageService images, EntityManager entityManager, InventoryMovementRepository movements) {
+    public ProductService(ProductRepository products, CategoryRepository categories, ImageService images, EntityManager entityManager, InventoryMovementRepository movements, AuditService audit) {
         this.products = products;
         this.categories = categories;
         this.images = images;
         this.entityManager = entityManager;
         this.movements = movements;
+        this.audit = audit;
     }
 
     @Transactional
@@ -39,6 +42,7 @@ public class ProductService {
         apply(product, request);
         products.saveAndFlush(product);
         recordMovement(product, product.getStock(), "INITIAL");
+        audit.record("PRODUCT_CREATED", "PRODUCT", product.getId());
         return ProductResponse.from(product);
     }
 
@@ -50,6 +54,7 @@ public class ProductService {
         }
         Image image = images.upload(product, file);
         product.getImages().add(image);
+        audit.record("PRODUCT_IMAGE_ADDED", "PRODUCT", productId);
         return ProductResponse.from(products.save(product));
     }
 
@@ -74,6 +79,7 @@ public class ProductService {
                 .findFirst().orElseThrow(() -> new ResourceNotFoundException("Image not found"));
         images.delete(image);
         product.getImages().remove(image);
+        audit.record("PRODUCT_IMAGE_REMOVED", "PRODUCT", productId);
     }
 
     @Transactional
@@ -84,6 +90,7 @@ public class ProductService {
         if (previous != product.getStock()) {
             recordMovement(product, product.getStock() - previous, "ADJUSTMENT");
         }
+        audit.record("PRODUCT_UPDATED", "PRODUCT", id);
         return ProductResponse.from(product);
     }
 
@@ -97,6 +104,7 @@ public class ProductService {
             images.delete(image);
         }
         products.delete(product);
+        audit.record("PRODUCT_DELETED", "PRODUCT", id);
     }
 
     @Transactional(propagation = Propagation.MANDATORY)

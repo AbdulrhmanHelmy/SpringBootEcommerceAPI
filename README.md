@@ -1,6 +1,6 @@
 # Ecommerce API
 
-Java 21 and Spring Boot 4.1.4 ecommerce backend being developed into version 2.0. The original project includes catalog, account registration, cart, favourites, coupons, checkout and demonstration payment operations. Phases 1–4 implement authentication, domain-oriented modules, a typed versioned API, database migrations and core commerce workflows. The [earlier EcommerceSpringBoot project](https://github.com/AbdulrhmanHelmy/EcommerceSpringBoot) is the initial portfolio implementation.
+Java 21 and Spring Boot 4.1.4 ecommerce backend being developed into version 2.0. The original project includes catalog, account registration, cart, favourites, coupons, checkout and demonstration payment operations. Phases 1–5 implement authentication, domain-oriented modules, a typed versioned API, database migrations, core commerce workflows, reliable notifications, audit and business reporting. The [earlier EcommerceSpringBoot project](https://github.com/AbdulrhmanHelmy/EcommerceSpringBoot) is the initial portfolio implementation.
 
 ## Architecture
 
@@ -32,7 +32,7 @@ Build the backend and run the default tests:
 ./mvnw.cmd -B clean verify
 ```
 
-The real-MySQL security suite is enabled by the dedicated test database environment variables described in [Phase 4 test report](docs/testing/PHASE_4_TEST_REPORT.md).
+The real-MySQL security suite is enabled by the dedicated test database environment variables described in [Phase 5 test report](docs/testing/PHASE_5_TEST_REPORT.md).
 
 ## Documentation
 
@@ -41,6 +41,10 @@ The real-MySQL security suite is enabled by the dedicated test database environm
 - [Database migration](docs/deployment/DATABASE_MIGRATION.md)
 - [Version 1 API reference](docs/api/API_REFERENCE.md)
 - [API error contract](docs/api/ERROR_CONTRACT.md)
+- [Phase 5 completion report](docs/project/PHASE_5_REPORT.md)
+- [Phase 5 tests](docs/testing/PHASE_5_TEST_REPORT.md)
+- [Notification delivery](docs/architecture/NOTIFICATION_DELIVERY.md)
+- [Reporting and audit](docs/architecture/REPORTING_AND_AUDIT.md)
 - [Phase 4 completion report](docs/project/PHASE_4_REPORT.md)
 - [Phase 4 tests](docs/testing/PHASE_4_TEST_REPORT.md)
 - [Order lifecycle](docs/architecture/ORDER_LIFECYCLE.md)

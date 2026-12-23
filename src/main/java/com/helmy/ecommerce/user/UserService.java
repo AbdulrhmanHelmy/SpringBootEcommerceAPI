@@ -1,5 +1,6 @@
 package com.helmy.ecommerce.user;
 
+import com.helmy.ecommerce.audit.AuditService;
 import com.helmy.ecommerce.common.ConflictException;
 import com.helmy.ecommerce.common.Money;
 import com.helmy.ecommerce.common.PageResponse;
@@ -24,11 +25,13 @@ public class UserService {
     private final UserRepository users;
     private final EntityManager entityManager;
     private final ShippingAddressRepository addresses;
+    private final AuditService audit;
 
-    public UserService(UserRepository users, EntityManager entityManager, ShippingAddressRepository addresses) {
+    public UserService(UserRepository users, EntityManager entityManager, ShippingAddressRepository addresses, AuditService audit) {
         this.users = users;
         this.entityManager = entityManager;
         this.addresses = addresses;
+        this.audit = audit;
     }
 
     public User getCurrentUser() {
@@ -51,6 +54,7 @@ public class UserService {
     public UserProfile updateProfile(String name) {
         User user = lockUser(currentUserId());
         user.setUsername(name.trim());
+        audit.record("PROFILE_UPDATED", "USER", user.getId());
         return UserProfile.from(user);
     }
 
@@ -70,13 +74,16 @@ public class UserService {
         address.setLabel(request.label());
         address.setAddress(request.address());
         address.setPhone(request.phone());
-        return AddressResponse.from(addresses.save(address));
+        addresses.save(address);
+        audit.record(id == null ? "ADDRESS_CREATED" : "ADDRESS_UPDATED", "ADDRESS", address.getId());
+        return AddressResponse.from(address);
     }
 
     @Transactional
     public void deleteAddress(Long id) {
         lockUser(currentUserId());
         addresses.delete(ownedAddress(id));
+        audit.record("ADDRESS_REMOVED", "ADDRESS", id);
     }
 
     private ShippingAddress ownedAddress(Long id) {

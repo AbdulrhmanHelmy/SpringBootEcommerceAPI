@@ -124,3 +124,10 @@ The existing database is untouched. Core domain invariants, provider compensatio
 | PAY-01–02 | Verified for configured methods | TEST and COD state transitions, idempotent local confirmation/refund and reconciliation. External provider sandbox and webhook verification require provider setup. |
 | CAT-01–02 | Verified locally | SKU and slug, catalog search/filter/sort, paginated reads, protected history and image cleanup retry and compensation. Independent SKUs represent separately stocked products. |
 | USER-01 | Verified locally | Profile, owner-scoped addresses, customer history and administrator management with session revocation. |
+
+## Phase 5 verification update
+
+| ID | Status | Verification and limitations |
+|---|---|---|
+| ADV-01 | Verified locally | V4 transactional outbox, customer inbox, leased worker, retry/dead-letter recovery, periodic cleanup, transaction-bound audit entries and bounded administrator reports. Real MySQL tests exercise rollback, concurrency, recovery, ownership and reporting. |
+| ADV-02 | Evaluated; infrastructure deferred | ADR-006 documents the measured catalog query bound, cache invalidation strategy if later needed, and database outbox rationale. Redis and RabbitMQ require evidence of performance or delivery needs beyond the current architecture. |

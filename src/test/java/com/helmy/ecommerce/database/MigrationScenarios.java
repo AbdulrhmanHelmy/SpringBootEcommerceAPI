@@ -19,7 +19,7 @@ abstract class MigrationScenarios {
     void cleanSchemaEnforcesConstraintsAndCanBeMigratedAgain() throws SQLException {
         Flyway flyway = flyway();
         flyway.clean();
-        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(3);
+        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(4);
         assertThat(flyway.migrate().migrationsExecuted).isZero();
         execute("INSERT INTO category(id,name,created_at,updated_at) VALUES (1,'Books',NOW(),NOW())");
         assertThrows(SQLException.class, () -> execute("INSERT INTO product(name,stock,price,currency,is_available,category_id,created_at,updated_at,sku,slug) VALUES ('Book',-1,10,'EGP',1,1,NOW(),NOW(),'SKU-1','book')"));
@@ -38,16 +38,18 @@ abstract class MigrationScenarios {
         execute("INSERT INTO fav_list_products VALUES(41,31)");
         execute("INSERT INTO orders(id,user_id,total_amount,order_status) VALUES(51,11,4.69,0)");
         execute("INSERT INTO order_item(id,order_id,product_id,price,quantity) VALUES(61,51,31,2.345,2)");
+        execute("INSERT INTO payment(id,user_id,order_id,amount,date,method,status) VALUES(91,11,51,4.69,NOW(),'TEST','REFUNDED')");
         execute("INSERT INTO session(id,user_id,token,start_time,end_time) VALUES(71,11,'legacy-secret',NOW(),DATE_ADD(NOW(),INTERVAL 1 DAY))");
         execute("INSERT INTO email_verification_token(id,user_id,token,expiry_date) VALUES(81,11,'old-secret',DATE_ADD(NOW(),INTERVAL 1 DAY))");
         execute("DROP TABLE flyway_schema_history");
         Flyway flyway = flyway();
         flyway.baseline();
-        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(2);
+        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(3);
         assertThat(scalar("SELECT balance FROM user WHERE id=11")).isEqualTo("12.35");
         assertThat(scalar("SELECT role FROM user WHERE id=11")).isEqualTo("USER");
         assertThat(scalar("SELECT product_name FROM order_item WHERE id=61")).isEqualTo("Book");
         assertThat(scalar("SELECT order_status FROM orders WHERE id=51")).isEqualTo("NEW");
+        assertThat(scalar("SELECT COUNT(*) FROM payment WHERE id=91 AND amount=4.69 AND settled_at=date AND refunded_at IS NOT NULL")).isEqualTo("1");
         assertThat(scalar("SELECT COUNT(*) FROM session WHERE id=71 AND revoked_at IS NOT NULL AND refresh_token_hash IS NULL")).isEqualTo("1");
         assertThat(scalar("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name IN ('session','email_verification_token') AND column_name='token'")).isEqualTo("0");
         execute("INSERT INTO fav_list_products VALUES(42,31)");

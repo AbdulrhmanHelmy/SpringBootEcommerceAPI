@@ -1,5 +1,6 @@
 package com.helmy.ecommerce.promotion;
 
+import com.helmy.ecommerce.audit.AuditService;
 import com.helmy.ecommerce.common.ConflictException;
 import com.helmy.ecommerce.common.Money;
 import com.helmy.ecommerce.common.PageResponse;
@@ -21,10 +22,12 @@ import java.util.Optional;
 public class CouponService {
     private final CouponRepository coupons;
     private final EntityManager entityManager;
+    private final AuditService audit;
 
-    public CouponService(CouponRepository coupons, EntityManager entityManager) {
+    public CouponService(CouponRepository coupons, EntityManager entityManager, AuditService audit) {
         this.coupons = coupons;
         this.entityManager = entityManager;
+        this.audit = audit;
     }
 
     @Transactional
@@ -41,7 +44,9 @@ public class CouponService {
         coupon.setMaxUsage(request.maxUsage());
         coupon.setMinOrderValue(Money.amount(request.minOrderValue()));
         coupon.setExpiryDate(request.expiryDate());
-        return CouponResponse.from(coupons.save(coupon));
+        coupons.save(coupon);
+        audit.record("COUPON_CREATED", "COUPON", coupon.getId());
+        return CouponResponse.from(coupon);
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -141,6 +146,7 @@ public class CouponService {
         if (request.expiryDate() != null) {
             coupon.setExpiryDate(request.expiryDate());
         }
+        audit.record("COUPON_UPDATED", "COUPON", id);
         return CouponResponse.from(coupon);
     }
 

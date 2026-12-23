@@ -2,6 +2,14 @@
 
 ## Unreleased — 2.0 development
 
+### Phase 5 — Reliable background processing and reporting
+
+- Added transactional order and payment notification outbox, durable customer inbox, leased worker, retry backoff, dead-letter recovery and owner-scoped read state.
+- Added periodic authentication and image cleanup jobs and configurable scheduling.
+- Added transactional audit entries for account, catalog, order, coupon and payment workflows, and administrator audit queries.
+- Added currency- and method-separated settlement/refund analytics, order counts and historical product sales ranking.
+- Added V4 migrations, recovery and authorization integration scenarios, and an infrastructure decision for Redis and RabbitMQ.
+
 ### Phase 4 — Core commerce workflows
 
 - Added unique SKU and slug identifiers, catalog search/filter/sort, and stock movement tracking and reconciliation.
