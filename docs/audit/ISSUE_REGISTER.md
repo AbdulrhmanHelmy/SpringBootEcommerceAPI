@@ -131,3 +131,9 @@ The existing database is untouched. Core domain invariants, provider compensatio
 |---|---|---|
 | ADV-01 | Verified locally | V4 transactional outbox, customer inbox, leased worker, retry/dead-letter recovery, periodic cleanup, transaction-bound audit entries and bounded administrator reports. Real MySQL tests exercise rollback, concurrency, recovery, ownership and reporting. |
 | ADV-02 | Evaluated; infrastructure deferred | ADR-006 documents the measured catalog query bound, cache invalidation strategy if later needed, and database outbox rationale. Redis and RabbitMQ require evidence of performance or delivery needs beyond the current architecture. |
+
+## Phase 6 verification update
+
+| ID | Status | Evidence and remaining limitations |
+|---|---|---|
+| TEST-01 | Verified | 141 discovered tests: 137 passed, 0 failures, 0 errors, 4 Docker-only cases skipped; equivalent MySQL cases passed locally. JaCoCo across all 144 application classes: 95.70% lines, 95.68% instructions, 85.54% branches, 94.40% methods. Coverage profile checks 80% line, instruction and branch coverage. The complete suite, database constraints, concurrent operations, failure recovery and four regression fixes are documented in PHASE_6_TEST_REPORT.md. |

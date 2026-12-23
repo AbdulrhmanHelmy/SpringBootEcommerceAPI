@@ -9,8 +9,23 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 
 import static org.assertj.core.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 class AccountRateLimiterTest {
+    @Test
+    void capacityIsBoundedAndExpiredEntriesMakeRoomForNewIdentities() {
+        Clock clock = mock(Clock.class);
+        when(clock.instant()).thenReturn(Instant.EPOCH);
+        var limiter = new AccountRateLimiter(clock);
+        for (int index = 0; index < 10000; index++) {
+            assertThat(limiter.allow("identity:" + index, 1)).isTrue();
+        }
+        assertThat(limiter.allow("new-identity", 1)).isFalse();
+        when(clock.instant()).thenReturn(Instant.EPOCH.plusSeconds(60));
+        assertThat(limiter.allow("identity:0", 1)).isTrue();
+        assertThat(limiter.allow("new-identity", 1)).isTrue();
+        assertThat(limiter.allow("identity:0", 1)).isFalse();
+    }
     @Test
     void limitsEachIdentityWithoutBlockingOtherIdentities() {
         var limiter = new AccountRateLimiter(Clock.fixed(Instant.EPOCH, ZoneOffset.UTC));

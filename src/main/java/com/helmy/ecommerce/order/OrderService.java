@@ -183,7 +183,7 @@ public class OrderService {
         }
         Payment payment = order.getPayment();
         if (payment == null || (payment.getStatus() != PaymentStatus.PAID
-                && payment.getMethod() != PaymentMethod.CASH_ON_DELIVERY)) {
+                && !(payment.getMethod() == PaymentMethod.CASH_ON_DELIVERY && payment.getStatus() == PaymentStatus.PENDING))) {
             throw new ConflictException("Payment is not ready for fulfillment");
         }
         if (request.status() == OrderStatus.SHIPPED) {

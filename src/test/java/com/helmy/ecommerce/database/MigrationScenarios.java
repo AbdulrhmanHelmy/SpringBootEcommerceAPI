@@ -26,6 +26,29 @@ abstract class MigrationScenarios {
         assertThrows(SQLException.class, () -> execute("INSERT INTO product(name,stock,price,currency,is_available,category_id,created_at,updated_at,sku,slug) VALUES ('Book',1,10,'EGP',1,99,NOW(),NOW(),'SKU-1','book')"));
         assertThat(scalar("SELECT column_type FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='product' AND column_name='price'")).isEqualTo("decimal(19,2)");
         assertThat(scalar("EXPLAIN FORMAT=JSON SELECT id FROM product FORCE INDEX(ix_v2_product_category_id) WHERE category_id=1 ORDER BY id")).contains("ix_v2_product_category_id");
+        execute("INSERT INTO user(id,email,username,password,role,balance,is_active,is_verified,created_at,updated_at) VALUES (1,'constraint@example.test','Fixture','hash','USER',0,1,1,NOW(),NOW())");
+        reject(1062, "INSERT INTO user(email,username,password,role,balance,is_active,is_verified,created_at,updated_at) VALUES ('constraint@example.test','Other','hash','USER',0,1,1,NOW(),NOW())");
+        execute("INSERT INTO product(id,name,stock,price,currency,is_available,category_id,created_at,updated_at,sku,slug) VALUES (1,'Book',3,10,'EGP',1,1,NOW(),NOW(),'SKU-1','book')");
+        reject(1062, "INSERT INTO product(name,stock,price,currency,is_available,category_id,created_at,updated_at,sku,slug) VALUES ('Another',1,10,'EGP',1,1,NOW(),NOW(),'SKU-1','another')");
+        reject(1062, "INSERT INTO product(name,stock,price,currency,is_available,category_id,created_at,updated_at,sku,slug) VALUES ('Another',1,10,'EGP',1,1,NOW(),NOW(),'SKU-2','book')");
+        reject(3819, "UPDATE product SET stock=-1 WHERE id=1");
+        reject(1452, "UPDATE product SET category_id=999999 WHERE id=1");
+        execute("INSERT INTO cart(id,user_id,created_at,updated_at) VALUES (1,1,NOW(),NOW())");
+        reject(1062, "INSERT INTO cart(user_id,created_at,updated_at) VALUES (1,NOW(),NOW())");
+        execute("INSERT INTO cart_item(cart_id,product_id,quantity,created_at,updated_at) VALUES (1,1,1,NOW(),NOW())");
+        reject(1062, "INSERT INTO cart_item(cart_id,product_id,quantity,created_at,updated_at) VALUES (1,1,1,NOW(),NOW())");
+        reject(3819, "UPDATE cart_item SET quantity=0 WHERE cart_id=1");
+        execute("INSERT INTO coupon(id,code,discount_type,discount_value,expiry_date,min_order_value,max_usage,used_count,created_at,updated_at) VALUES(1,'CHECK','FIXED',1,CURRENT_DATE,0,1,1,NOW(),NOW())");
+        reject(3819, "UPDATE coupon SET used_count=2 WHERE id=1");
+        execute("INSERT INTO orders(id,user_id,total_amount,order_status,currency,discount_amount,checkout_key,created_at,updated_at) VALUES(1,1,10,'NEW','EGP',0,'checkout-1',NOW(),NOW())");
+        reject(1062, "INSERT INTO orders(user_id,total_amount,order_status,currency,discount_amount,checkout_key,created_at,updated_at) VALUES(1,10,'NEW','EGP',0,'checkout-1',NOW(),NOW())");
+        execute("INSERT INTO payment(user_id,order_id,amount,date,method,status,currency,created_at,updated_at) VALUES(1,1,10,NOW(),'TEST','PENDING','EGP',NOW(),NOW())");
+        reject(1062, "INSERT INTO payment(user_id,order_id,amount,date,method,status,currency,created_at,updated_at) VALUES(1,1,10,NOW(),'TEST','PENDING','EGP',NOW(),NOW())");
+        execute("INSERT INTO notification_outbox(id,user_id,order_id,event_type,event_key,status,attempts,next_attempt_at,created_at,updated_at) VALUES(1,1,1,'ORDER_CREATED','1:ORDER_CREATED','PENDING',0,NOW(),NOW(),NOW())");
+        reject(1062, "INSERT INTO notification_outbox(user_id,order_id,event_type,event_key,status,attempts,next_attempt_at,created_at,updated_at) VALUES(1,1,'ORDER_CREATED','1:ORDER_CREATED','PENDING',0,NOW(),NOW(),NOW())");
+        reject(3819, "UPDATE notification_outbox SET status='PROCESSING' WHERE id=1");
+        execute("INSERT INTO customer_notification(outbox_id,user_id,order_id,event_type,created_at,updated_at) VALUES(1,1,1,'ORDER_CREATED',NOW(),NOW())");
+        reject(1062, "INSERT INTO customer_notification(outbox_id,user_id,order_id,event_type,created_at,updated_at) VALUES(1,1,1,'ORDER_CREATED',NOW(),NOW())");
     }
 
     @Test
@@ -77,6 +100,11 @@ abstract class MigrationScenarios {
         flyway().migrate();
         assertThat(scalar("SELECT refresh_token_hash FROM session WHERE id=1 AND revoked_at IS NULL")).isEqualTo("fixture-hash");
         assertThat(scalar("SELECT purpose FROM email_verification_token WHERE id=1 AND token_hash='fixture-challenge'")).isEqualTo("VERIFY_EMAIL");
+    }
+
+    private void reject(int errorCode, String sql) {
+        SQLException exception = assertThrows(SQLException.class, () -> execute(sql));
+        assertThat(exception.getErrorCode()).isEqualTo(errorCode);
     }
 
     private void legacy() {

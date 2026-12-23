@@ -36,11 +36,13 @@ public class ImageService {
         Map<?, ?> result = uploadToProvider(content);
         Object url = result == null ? null : result.get("secure_url");
         Object publicId = result == null ? null : result.get("public_id");
-        if (!(url instanceof String secureUrl) || !(publicId instanceof String id)
-                || id.isBlank() || !isSecureUrl(secureUrl)) {
+        if (!(publicId instanceof String id) || id.isBlank() || id.length() > 255) {
             throw new ExternalServiceException(null);
         }
         cleanup.compensateAfterRollback(id);
+        if (!(url instanceof String secureUrl) || secureUrl.length() > 255 || !isSecureUrl(secureUrl)) {
+            throw new ExternalServiceException(null);
+        }
         Image image = new Image();
         image.setUrl(secureUrl);
         image.setPubID(id);

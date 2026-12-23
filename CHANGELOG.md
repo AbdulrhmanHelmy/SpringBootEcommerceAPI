@@ -2,6 +2,12 @@
 
 ## Unreleased — 2.0 development
 
+### Phase 6 — Comprehensive testing
+
+- Added JaCoCo reports for the complete application and an 80% line/instruction/branch coverage verification profile.
+- Expanded domain and service tests, state transition matrix, security boundaries, concurrency, rollback and concrete MySQL constraint verification.
+- Corrected checkout CORS header policy, negative money rounding, invalid image result compensation and COD fulfillment eligibility based on regression tests.
+
 ### Phase 5 — Reliable background processing and reporting
 
 - Added transactional order and payment notification outbox, durable customer inbox, leased worker, retry backoff, dead-letter recovery and owner-scoped read state.

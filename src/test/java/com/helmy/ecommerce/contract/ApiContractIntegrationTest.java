@@ -266,8 +266,14 @@ class ApiContractIntegrationTest {
         mvc.perform(delete(path + "/" + imageId).header("Authorization", bearer(admin))).andExpect(status().isNoContent());
         mvc.perform(get("/v1/product/" + productId)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.images").isEmpty());
+        when(uploader.destroy(eq("provider-id"), anyMap())).thenReturn(Map.of("result", "not found"));
         when(uploader.upload(any(), anyMap())).thenReturn(Map.of("secure_url", "http://example.test/insecure.png", "public_id", "provider-id"));
         mvc.perform(multipart(path).file(valid).header("Authorization", bearer(admin))).andExpect(status().isBadGateway());
+        verify(uploader).destroy(eq("provider-id"), anyMap());
+        when(uploader.destroy(eq("long-image-id"), anyMap())).thenReturn(Map.of("result", "ok"));
+        when(uploader.upload(any(), anyMap())).thenReturn(Map.of("secure_url", "https://example.test/" + "x".repeat(260), "public_id", "long-image-id"));
+        mvc.perform(multipart(path).file(valid).header("Authorization", bearer(admin))).andExpect(status().isBadGateway());
+        verify(uploader).destroy(eq("long-image-id"), anyMap());
         when(uploader.upload(any(), anyMap())).thenThrow(new RuntimeException("provider detail"));
         mvc.perform(multipart(path).file(valid).header("Authorization", bearer(admin)))
                 .andExpect(status().isBadGateway()).andExpect(jsonPath("$.message").value("External service operation failed"));
@@ -658,6 +664,107 @@ class ApiContractIntegrationTest {
         mvc.perform(post("/v1/cart").param("productId", "" + productId).param("quantity", "1").header("Authorization", bearer(customer))).andExpect(status().isOk());
         return data(mvc.perform(json(post("/v1/orders/checkout"), Map.of("address", "123 Example Street", "phone1", "+201111111111"), customer))
                 .andExpect(status().isCreated())).get("id").longValue();
+    }
+
+    @Test
+    void concurrentFirstCartAndWishlistMutationsUseUniqueOwnerRows() throws Exception {
+        String admin = token(Role.ADMIN);
+        String customer = token(Role.USER);
+        long customerId = data(mvc.perform(get("/v1/user").header("Authorization", bearer(customer))).andExpect(status().isOk())).get("id").longValue();
+        String category = unique("category");
+        createCategory(admin, category);
+        long product = createProduct(admin, category, "Concurrent cart", 5, 10);
+        CountDownLatch start = new CountDownLatch(1);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var first = pool.submit(() -> { start.await(); return mvc.perform(post("/v1/cart").param("productId", "" + product).param("quantity", "1").header("Authorization", bearer(customer))).andReturn().getResponse().getStatus(); });
+            var second = pool.submit(() -> { start.await(); return mvc.perform(post("/v1/cart").param("productId", "" + product).param("quantity", "1").header("Authorization", bearer(customer))).andReturn().getResponse().getStatus(); });
+            start.countDown();
+            assertThat(first.get(20, TimeUnit.SECONDS)).isEqualTo(200);
+            assertThat(second.get(20, TimeUnit.SECONDS)).isEqualTo(200);
+        }
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM cart WHERE user_id=?", Long.class, customerId)).isEqualTo(1);
+        mvc.perform(get("/v1/cart").header("Authorization", bearer(customer))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.cartItemList.length()").value(1)).andExpect(jsonPath("$.data.cartItemList[0].quantity").value(2));
+        CountDownLatch favouriteStart = new CountDownLatch(1);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var first = pool.submit(() -> { favouriteStart.await(); return mvc.perform(post("/v1/favourite/add").param("productId", "" + product).header("Authorization", bearer(customer))).andReturn().getResponse().getStatus(); });
+            var second = pool.submit(() -> { favouriteStart.await(); return mvc.perform(post("/v1/favourite/add").param("productId", "" + product).header("Authorization", bearer(customer))).andReturn().getResponse().getStatus(); });
+            favouriteStart.countDown();
+            assertThat(java.util.List.of(first.get(20, TimeUnit.SECONDS), second.get(20, TimeUnit.SECONDS))).containsExactlyInAnyOrder(200, 409);
+        }
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM fav_list WHERE user_id=?", Long.class, customerId)).isEqualTo(1);
+        mvc.perform(get("/v1/favourite").header("Authorization", bearer(customer))).andExpect(status().isOk()).andExpect(jsonPath("$.data.products.length()").value(1));
+        mvc.perform(post("/v1/favourite/remove").param("productId", "" + product).header("Authorization", bearer(customer))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.products").isEmpty());
+        mvc.perform(post("/v1/cart/remove").param("productId", "" + product).header("Authorization", bearer(customer))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.cartItemList").isEmpty());
+        mvc.perform(post("/v1/cart/clear").header("Authorization", bearer(customer))).andExpect(status().isOk());
+    }
+
+    @Test
+    void checkoutRejectsEmptyMixedCurrencyAndUnavailableCartWithoutPartialStockChanges() throws Exception {
+        String admin = token(Role.ADMIN);
+        String customer = token(Role.USER);
+        String category = unique("category");
+        createCategory(admin, category);
+        long first = createProduct(admin, category, "Local currency", 5, 10);
+        var usd = new java.util.HashMap<>(product(category, "Foreign currency", 5, 12));
+        usd.put("currency", "USD");
+        long second = data(mvc.perform(json(post("/v1/product/admin"), usd, admin)).andExpect(status().isCreated())).get("id").longValue();
+        var checkout = Map.of("address", "123 Example Street", "phone1", "+201111111111");
+        mvc.perform(json(post("/v1/orders/checkout"), checkout, customer)).andExpect(status().isConflict());
+        for (long product : new long[]{first, second}) {
+            mvc.perform(post("/v1/cart").param("productId", "" + product).param("quantity", "2").header("Authorization", bearer(customer))).andExpect(status().isOk());
+        }
+        mvc.perform(json(post("/v1/orders/checkout"), checkout, customer)).andExpect(status().isConflict());
+        mvc.perform(get("/v1/product/admin/inventory/" + first + "/reconcile").header("Authorization", bearer(admin)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.stock").value(5)).andExpect(jsonPath("$.data.consistent").value(true));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM inventory_movement WHERE product_id=? AND reason='CHECKOUT'", Long.class, first)).isZero();
+        mvc.perform(post("/v1/cart/remove").param("productId", "" + second).header("Authorization", bearer(customer))).andExpect(status().isOk());
+        var unavailable = new java.util.HashMap<>(product(category, "Local currency", 5, 10));
+        unavailable.put("isAvailable", false);
+        mvc.perform(json(put("/v1/product/admin/" + first), unavailable, admin)).andExpect(status().isOk());
+        mvc.perform(json(post("/v1/orders/checkout"), checkout, customer)).andExpect(status().isConflict());
+        mvc.perform(get("/v1/orders").header("Authorization", bearer(customer))).andExpect(status().isOk()).andExpect(jsonPath("$.data.items").isEmpty());
+        mvc.perform(get("/v1/cart").header("Authorization", bearer(customer))).andExpect(status().isOk()).andExpect(jsonPath("$.data.cartItemList[0].quantity").value(2));
+    }
+
+    @Test
+    void catalogAdministrationProtectsReferencesUniqueIdentifiersAndMissingResources() throws Exception {
+        String admin = token(Role.ADMIN);
+        String customer = token(Role.USER);
+        String category = unique("category");
+        long categoryId = createCategory(admin, category);
+        String sku = unique("sku");
+        String slug = unique("slug");
+        var payload = new java.util.HashMap<>(product(category, "Catalog fixture", 3, 10));
+        payload.put("sku", sku);
+        payload.put("slug", slug);
+        long productId = data(mvc.perform(json(post("/v1/product/admin"), payload, admin)).andExpect(status().isCreated())).get("id").longValue();
+        mvc.perform(get("/v1/product/slug/" + slug)).andExpect(status().isOk()).andExpect(jsonPath("$.data.id").value(productId));
+        mvc.perform(json(post("/v1/product/admin"), payload, admin)).andExpect(status().isConflict());
+        mvc.perform(delete("/v1/categories/admin/" + categoryId).header("Authorization", bearer(admin))).andExpect(status().isConflict());
+        mvc.perform(post("/v1/favourite/add").param("productId", "" + productId).header("Authorization", bearer(customer))).andExpect(status().isOk());
+        mvc.perform(delete("/v1/product/admin/" + productId).header("Authorization", bearer(admin))).andExpect(status().isConflict());
+        mvc.perform(post("/v1/favourite/remove").param("productId", "" + productId).header("Authorization", bearer(customer))).andExpect(status().isOk());
+        mvc.perform(get("/v1/product/admin/inventory/low-stock").param("threshold", "3").header("Authorization", bearer(admin))).andExpect(status().isOk());
+        mvc.perform(get("/v1/product/admin/inventory/" + productId + "/movements").header("Authorization", bearer(admin))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].reason").value("INITIAL"));
+        mvc.perform(delete("/v1/product/admin/" + productId).header("Authorization", bearer(admin))).andExpect(status().isNoContent());
+        mvc.perform(json(put("/v1/categories/admin/" + categoryId), Map.of("name", category + "-edited"), admin)).andExpect(status().isOk());
+        mvc.perform(get("/v1/categories/" + categoryId)).andExpect(status().isOk()).andExpect(jsonPath("$.data.name").value(category + "-edited"));
+        mvc.perform(delete("/v1/categories/admin/" + categoryId).header("Authorization", bearer(admin))).andExpect(status().isNoContent());
+        mvc.perform(get("/v1/categories/" + categoryId)).andExpect(status().isNotFound());
+        mvc.perform(get("/v1/product/slug/" + slug)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void checkoutCorsPreflightAllowsIdempotencyHeader() throws Exception {
+        mvc.perform(options("/v1/orders/checkout").header("Origin", "https://store.example.test")
+                .header("Access-Control-Request-Method", "POST")
+                .header("Access-Control-Request-Headers", "Authorization, Content-Type, Idempotency-Key"))
+                .andExpect(status().isOk()).andExpect(header().string("Access-Control-Allow-Origin", "https://store.example.test"))
+                .andExpect(header().string("Access-Control-Allow-Headers", org.hamcrest.Matchers.containsStringIgnoringCase("Idempotency-Key")));
     }
 
     private long createCategory(String admin, String name) throws Exception {
