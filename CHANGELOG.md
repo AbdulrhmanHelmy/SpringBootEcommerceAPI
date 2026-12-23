@@ -2,6 +2,13 @@
 
 ## Unreleased — 2.0 development
 
+### Phase 3 — Database integrity
+
+- Added Flyway migrations, legacy credential removal, schema validation, uniqueness, check constraints and indexes.
+- Migrated monetary values to decimal precision, introduced immutable order snapshots, and recorded entity audit timestamps and aggregate versions.
+- Serialized checkout, stock and coupon mutations through database row locks and protected referenced history against deletion.
+- Added real-MySQL migration, constraint and concurrency tests with a Testcontainers option.
+
 ### Phase 2 — Architecture and API quality
 
 - Reorganized the monolith into domain-oriented packages and added executable architecture boundary rules.

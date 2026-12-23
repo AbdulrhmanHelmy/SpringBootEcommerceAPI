@@ -22,11 +22,12 @@ public class CartService {
 
     @Transactional
     public Cart getOrCreateCart(User user) {
-        Cart cart = carts.findByUser(user);
+        User locked = users.lockUser(user.getId());
+        Cart cart = carts.findByUser(locked);
         if (cart == null) {
             cart = new Cart();
             cart.setCartItemList(new ArrayList<>());
-            cart.setUser(user);
+            cart.setUser(locked);
             return carts.save(cart);
         }
         return cart;
@@ -40,7 +41,7 @@ public class CartService {
     @Transactional
     public CartResponse add(Long productId, int quantity) {
         Cart cart = getOrCreateCart(users.getCurrentUser());
-        Product product = products.getProductById(productId);
+        Product product = products.lockProduct(productId);
         cart.addItem(product, quantity);
         return CartResponse.from(carts.saveAndFlush(cart));
     }
@@ -48,14 +49,14 @@ public class CartService {
     @Transactional
     public CartResponse remove(Long productId) {
         Cart cart = getOrCreateCart(users.getCurrentUser());
-        cart.removeItem(products.getProductById(productId));
+        cart.removeItem(products.lockProduct(productId));
         return CartResponse.from(carts.saveAndFlush(cart));
     }
 
     @Transactional
     public CartResponse update(Long productId, int quantity) {
         Cart cart = getOrCreateCart(users.getCurrentUser());
-        cart.updateQuantity(products.getProductById(productId), quantity);
+        cart.updateQuantity(products.lockProduct(productId), quantity);
         return CartResponse.from(carts.saveAndFlush(cart));
     }
 

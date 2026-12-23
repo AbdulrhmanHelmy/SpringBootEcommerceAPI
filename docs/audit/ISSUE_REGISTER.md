@@ -98,4 +98,17 @@ Phase 0 observations above remain historical source evidence. The following stat
 | CART-03 | Partial | Wishlist mutations can initialize missing list and return conflict on duplicate; database membership relationships remain Phase 3. |
 | PAY-01 | Partial | Test-method endpoint returns actual PENDING state and accurate message; payment processing and transitions remain Phase 4. |
 
-The existing database is untouched. DB-01–06 and SEC-13 remain Phase 3 prerequisites; core domain invariants, provider compensation and unfinished workflows retain their existing priority.
+The existing database is untouched. Core domain invariants, provider compensation and unfinished workflows retain their existing priority.
+
+## Phase 3 verification update
+
+| ID | Status | Evidence and remaining limitations |
+|---|---|---|
+| DB-01 | Verified on disposable MySQL | Clean installation, repeat migration, explicit legacy baseline, preserved fixture IDs and denied invalid legacy data before schema mutation. Original database requires approved backup and rehearsal. |
+| DB-02 | Verified | DECIMAL(19,2), BigDecimal DTOs, HALF_UP rounding and currency snapshots; legacy amounts and exact 0.27 checkout tested. |
+| DB-03 | Verified | Unique identifiers, restrictive foreign keys, positive quantity and stock/coupon checks; shared wishlist membership and duplicate rejection tested. |
+| DB-04 | Verified | Legacy ordinal conversion and order-line snapshot retention tested; reference-safe deletion and repeated cancellation implemented. Full state policy is Phase 4. |
+| DB-05 | Verified locally | Deterministic database locking, optimistic versions, concurrent stock and coupon checkout, bounded catalog query count and category index EXPLAIN tested. Production workload measurement remains Phase 7. |
+| DB-06 | Verified locally | Obsolete Date query removed, UTC entity creation/update callbacks and aggregate version lifecycle tested. Bulk session revocation records its separate lifecycle timestamp. |
+| SEC-13 | Verified on legacy fixtures | Raw token columns removed, old session revoked, Phase 2 hashed credentials retained. Live data inventory, backup and operator approval remain required. |
+| CART-01–03, INV, ORD, COUPON, PAY, CAT | Partial | Infrastructure and transaction invariants implemented, with representative concurrency tests. Complete workflow acceptance remains Phase 4. |

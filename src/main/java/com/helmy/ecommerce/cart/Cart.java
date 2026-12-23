@@ -1,4 +1,7 @@
 package com.helmy.ecommerce.cart;
+import org.hibernate.annotations.BatchSize;
+
+import com.helmy.ecommerce.common.AuditedEntity;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.helmy.ecommerce.common.ConflictException;
@@ -13,14 +16,18 @@ import java.util.List;
 @Setter
 @Entity
 @Getter
-public class Cart {
+public class Cart extends AuditedEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    Long id;
-    @OneToOne
+    private Long id;
+
+    @Version
+    private Long version;
+    @OneToOne(fetch = FetchType.LAZY, optional = false)
     @JsonIgnore
     private User user;
-    @OneToMany(mappedBy = "cart", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
+    @OneToMany(mappedBy = "cart", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    @BatchSize(size = 32)
     private List<CartItem> cartItemList;
 
     public boolean exceedsStock(Product p, int q) {
@@ -28,7 +35,7 @@ public class Cart {
     }
 
     public void addItem(Product product, int quantity) {
-        if (exceedsStock(product, quantity)) {
+        if (quantity <= 0 || exceedsStock(product, quantity)) {
             throw new ConflictException("Insufficient stock");
         }
         CartItem existingItem = cartItemList.stream()
@@ -37,7 +44,11 @@ public class Cart {
                 .orElse(null);
 
         if (existingItem != null) {
-            existingItem.setQuantity(existingItem.getQuantity() + quantity);
+            long total = (long) existingItem.getQuantity() + quantity;
+            if (total > product.getStock()) {
+                throw new ConflictException("Insufficient stock");
+            }
+            existingItem.setQuantity((int) total);
 
         } else {
             CartItem newItem = new CartItem();
@@ -53,7 +64,7 @@ public class Cart {
     }
 
     public void updateQuantity(Product product, int quantity) {
-        if (exceedsStock(product, quantity)) {
+        if (quantity < 0 || exceedsStock(product, quantity)) {
             throw new ConflictException("Insufficient stock");
         }
         CartItem existingItem = cartItemList.stream()

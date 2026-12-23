@@ -6,6 +6,8 @@ import com.helmy.ecommerce.auth.SessionService;
 import com.helmy.ecommerce.user.Role;
 import com.helmy.ecommerce.user.User;
 import com.helmy.ecommerce.user.UserRepository;
+import com.helmy.ecommerce.DatabaseMigrationTestConfiguration;
+import org.springframework.context.annotation.Import;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -35,6 +37,11 @@ import java.io.ByteArrayOutputStream;
 import java.time.LocalDate;
 import java.util.Map;
 import java.util.UUID;
+import jakarta.persistence.EntityManagerFactory;
+import org.hibernate.SessionFactory;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -44,6 +51,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ExtendWith(OutputCaptureExtension.class)
 @SpringBootTest(properties = "spring.config.location=classpath:/application-test.properties")
 @ActiveProfiles("test")
+@Import(DatabaseMigrationTestConfiguration.class)
 @AutoConfigureMockMvc(print = MockMvcPrint.NONE)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @EnabledIfEnvironmentVariable(named = "ECOMMERCE_TEST_MYSQL_URL",
@@ -54,10 +62,14 @@ class ApiContractIntegrationTest {
         properties.add("spring.datasource.url", () -> System.getenv("ECOMMERCE_TEST_MYSQL_URL"));
         properties.add("spring.datasource.username", () -> System.getenv("ECOMMERCE_TEST_MYSQL_USERNAME"));
         properties.add("spring.datasource.password", () -> System.getenv("ECOMMERCE_TEST_MYSQL_PASSWORD"));
-        properties.add("spring.jpa.hibernate.ddl-auto", () -> "create-drop");
+        properties.add("spring.jpa.hibernate.ddl-auto", () -> "validate");
+        properties.add("spring.flyway.enabled", () -> "true");
+        properties.add("spring.flyway.clean-disabled", () -> "false");
+        properties.add("spring.jpa.properties.hibernate.generate_statistics", () -> "true");
         properties.add("spring.jpa.properties.hibernate.boot.allow_jdbc_metadata_access", () -> "true");
     }
 
+    @Autowired EntityManagerFactory entityManagerFactory;
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper mapper;
     @Autowired UserRepository users;
@@ -262,6 +274,113 @@ class ApiContractIntegrationTest {
                 .andExpect(status().isNoContent());
         mvc.perform(get("/v1/user").header("Authorization", bearer(renewed.get("accessToken").asString())))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void concurrentCheckoutPreservesStockAndCancellationIsRepeatable() throws Exception {
+        String admin = token(Role.ADMIN);
+        String first = token(Role.USER);
+        String second = token(Role.USER);
+        String category = unique("category");
+        createCategory(admin, category);
+        long product = createProduct(admin, category, "Original name", 1, 0.10);
+        for (String customer : new String[]{first, second}) {
+            mvc.perform(post("/v1/cart").param("productId", "" + product).param("quantity", "1")
+                    .header("Authorization", bearer(customer))).andExpect(status().isOk());
+            mvc.perform(post("/v1/favourite/add").param("productId", "" + product)
+                    .header("Authorization", bearer(customer))).andExpect(status().isOk());
+        }
+        var request = Map.of("address", "123 Example Street", "phone1", "+201111111111");
+        CountDownLatch start = new CountDownLatch(1);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var left = pool.submit(() -> { start.await(); return mvc.perform(json(post("/v1/orders/checkout"), request, first)).andReturn().getResponse(); });
+            var right = pool.submit(() -> { start.await(); return mvc.perform(json(post("/v1/orders/checkout"), request, second)).andReturn().getResponse(); });
+            start.countDown();
+            var a = left.get(20, TimeUnit.SECONDS);
+            var b = right.get(20, TimeUnit.SECONDS);
+            assertThat(java.util.List.of(a.getStatus(), b.getStatus())).containsExactlyInAnyOrder(201, 409);
+            String winner = a.getStatus() == 201 ? first : second;
+            String loser = a.getStatus() == 201 ? second : first;
+            var order = mapper.readTree((a.getStatus() == 201 ? a : b).getContentAsString()).get("data");
+            long id = order.get("id").longValue();
+            assertThat(order.get("totalAmount").decimalValue()).isEqualByComparingTo("0.10");
+            mvc.perform(get("/v1/cart").header("Authorization", bearer(loser)))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.cartItemList[0].quantity").value(1));
+            mvc.perform(get("/v1/product/" + product)).andExpect(jsonPath("$.data.stock").value(0));
+            mvc.perform(json(put("/v1/product/admin/" + product), product(category, "Changed name", 0, 2.50), admin))
+                    .andExpect(status().isOk());
+            mvc.perform(get("/v1/orders/" + id).header("Authorization", bearer(winner)))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.orderItems[0].productName").value("Original name"));
+            for (int attempt = 0; attempt < 2; attempt++) {
+                mvc.perform(put("/v1/orders/" + id + "/cancel").header("Authorization", bearer(winner)))
+                        .andExpect(status().isNoContent());
+            }
+            mvc.perform(get("/v1/product/" + product)).andExpect(jsonPath("$.data.stock").value(1));
+        }
+    }
+
+    @Test
+    void catalogPagesUseBoundedQueries() throws Exception {
+        String admin = token(Role.ADMIN);
+        String category = unique("category");
+        createCategory(admin, category);
+        for (int index = 0; index < 12; index++) {
+            createProduct(admin, category, "Product " + index, 10, 0.10);
+        }
+        var statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        statistics.clear();
+        mvc.perform(get("/v1/product/category").param("categoryName", category).param("size", "10"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.items.length()").value(10));
+        assertThat(statistics.getPrepareStatementCount()).isLessThanOrEqualTo(6);
+    }
+
+    @Test
+    void lastCouponUsageIsAllocatedOnceAndMoneyRemainsExact() throws Exception {
+        String admin = token(Role.ADMIN);
+        String first = token(Role.USER);
+        String second = token(Role.USER);
+        String category = unique("category");
+        createCategory(admin, category);
+        long product = createProduct(admin, category, "Decimal product", 3, 0.10);
+        long otherProduct = createProduct(admin, category, "Other decimal product", 3, 0.10);
+        String coupon = "SAVE" + UUID.randomUUID().toString().substring(0, 8);
+        long couponId = data(mvc.perform(json(post("/v1/admin/coupon"), Map.of("code", coupon,
+                "discountType", "PERCENTAGE", "discountValue", 10, "expiryDate", LocalDate.now().plusDays(7).toString(),
+                "minOrderValue", 0, "maxUsage", 1), admin)).andExpect(status().isCreated())).get("id").longValue();
+        mvc.perform(post("/v1/cart").param("productId", "" + product).param("quantity", "3")
+                .header("Authorization", bearer(first))).andExpect(status().isOk());
+        mvc.perform(post("/v1/cart").param("productId", "" + otherProduct).param("quantity", "3")
+                .header("Authorization", bearer(second))).andExpect(status().isOk());
+        var request = Map.of("address", "123 Example Street", "phone1", "+201111111111", "couponCode", coupon);
+        CountDownLatch start = new CountDownLatch(1);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var left = pool.submit(() -> { start.await(); return mvc.perform(json(post("/v1/orders/checkout"), request, first)).andReturn().getResponse(); });
+            var right = pool.submit(() -> { start.await(); return mvc.perform(json(post("/v1/orders/checkout"), request, second)).andReturn().getResponse(); });
+            start.countDown();
+            var a = left.get(20, TimeUnit.SECONDS);
+            var b = right.get(20, TimeUnit.SECONDS);
+            assertThat(java.util.List.of(a.getStatus(), b.getStatus())).containsExactlyInAnyOrder(201, 409);
+            var order = mapper.readTree((a.getStatus() == 201 ? a : b).getContentAsString()).get("data");
+            assertThat(order.get("totalAmount").decimalValue()).isEqualByComparingTo("0.27");
+            assertThat(order.get("discountAmount").decimalValue()).isEqualByComparingTo("0.03");
+            mvc.perform(get("/v1/product/" + (a.getStatus() == 201 ? product : otherProduct))).andExpect(jsonPath("$.data.stock").value(0));
+            mvc.perform(get("/v1/product/" + (a.getStatus() == 201 ? otherProduct : product))).andExpect(jsonPath("$.data.stock").value(3));
+            mvc.perform(get("/v1/admin/coupon/" + couponId).header("Authorization", bearer(admin)))
+                    .andExpect(jsonPath("$.data.usedCount").value(1));
+        }
+    }
+
+    @Test
+    void userAuditTimestampsAndVersionAreMaintained() {
+        User user = createUser(unique("audit") + "@example.test", Role.USER);
+        assertThat(user.getCreatedAt()).isNotNull();
+        assertThat(user.getUpdatedAt()).isEqualTo(user.getCreatedAt());
+        var initialVersion = user.getVersion();
+        user.setUsername("Updated name");
+        User updated = users.saveAndFlush(user);
+        assertThat(updated.getCreatedAt()).isCloseTo(user.getCreatedAt(), within(1, java.time.temporal.ChronoUnit.SECONDS));
+        assertThat(updated.getUpdatedAt()).isAfterOrEqualTo(updated.getCreatedAt());
+        assertThat(updated.getVersion()).isGreaterThan(initialVersion);
     }
 
     private long createCategory(String admin, String name) throws Exception {

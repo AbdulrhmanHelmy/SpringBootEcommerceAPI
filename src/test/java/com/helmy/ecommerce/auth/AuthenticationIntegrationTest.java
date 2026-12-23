@@ -10,6 +10,8 @@ import com.helmy.ecommerce.user.UserRepository;
 
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import com.helmy.ecommerce.DatabaseMigrationTestConfiguration;
+import org.springframework.context.annotation.Import;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -47,6 +49,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ExtendWith(OutputCaptureExtension.class)
 @SpringBootTest(properties = "spring.config.location=classpath:/application-test.properties")
 @ActiveProfiles("test")
+@Import(DatabaseMigrationTestConfiguration.class)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @AutoConfigureMockMvc(print = MockMvcPrint.NONE)
 @EnabledIfEnvironmentVariable(named = "ECOMMERCE_TEST_MYSQL_URL",
@@ -57,7 +60,9 @@ class AuthenticationIntegrationTest {
         properties.add("spring.datasource.url", () -> System.getenv("ECOMMERCE_TEST_MYSQL_URL"));
         properties.add("spring.datasource.username", () -> System.getenv("ECOMMERCE_TEST_MYSQL_USERNAME"));
         properties.add("spring.datasource.password", () -> System.getenv("ECOMMERCE_TEST_MYSQL_PASSWORD"));
-        properties.add("spring.jpa.hibernate.ddl-auto", () -> "create-drop");
+        properties.add("spring.jpa.hibernate.ddl-auto", () -> "validate");
+        properties.add("spring.flyway.enabled", () -> "true");
+        properties.add("spring.flyway.clean-disabled", () -> "false");
         properties.add("spring.jpa.properties.hibernate.boot.allow_jdbc_metadata_access", () -> "true");
     }
 
@@ -145,7 +150,7 @@ class AuthenticationIntegrationTest {
         User admin = createVerifiedUser(Role.ADMIN);
         Order order = new Order();
         order.setUser(owner);
-        order.setTotalAmount(20.0);
+        order.setTotalAmount(java.math.BigDecimal.valueOf(20));
         Long orderId = orders.saveAndFlush(order).getId();
         String ownerAccess = access(owner);
         String otherAccess = access(other);
@@ -276,6 +281,7 @@ class AuthenticationIntegrationTest {
         TokenPair pair = sessions.create(user.getId(), user.getPassword());
         Long sessionId = Long.valueOf(jwt.parse(pair.accessToken()).getId());
         var session = sessionRepository.findById(sessionId).orElseThrow();
+        session.setStartTime(LocalDateTime.now(ZoneOffset.UTC).minusMinutes(10));
         session.setEndTime(LocalDateTime.now(ZoneOffset.UTC).minusSeconds(1));
         sessionRepository.saveAndFlush(session);
         assertThatThrownBy(() -> sessions.authenticate(user.getId(), sessionId))

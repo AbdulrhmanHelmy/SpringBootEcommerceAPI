@@ -1,5 +1,7 @@
 package com.helmy.ecommerce.auth;
 
+import com.helmy.ecommerce.common.AuditedEntity;
+
 import com.helmy.ecommerce.user.User;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
@@ -12,12 +14,12 @@ import java.time.LocalDateTime;
 @Entity
 @Getter
 @Setter
-public class Session {
+public class Session extends AuditedEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JsonIgnore
     private User user;
 
@@ -26,7 +28,9 @@ public class Session {
     private String refreshTokenHash;
 
     private String familyId;
+    @Column(nullable = false)
     private LocalDateTime startTime;
+    @Column(nullable = false)
     private LocalDateTime endTime;
     private LocalDateTime revokedAt;
 }

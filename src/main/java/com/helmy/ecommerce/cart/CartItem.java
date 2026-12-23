@@ -1,5 +1,7 @@
 package com.helmy.ecommerce.cart;
 
+import com.helmy.ecommerce.common.AuditedEntity;
+
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.helmy.ecommerce.catalog.Product;
 import jakarta.persistence.*;
@@ -9,18 +11,19 @@ import lombok.Setter;
 @Setter
 @Entity
 @Getter
-public class CartItem {
+public class CartItem extends AuditedEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    Long id;
+    private Long id;
 
-    @ManyToOne
-    @JoinColumn(name = "cart_id")
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "cart_id", nullable = false)
     @JsonIgnore
     private Cart cart;
 
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
     private Product product;
 
+    @Column(nullable = false)
     private Integer quantity;
 }

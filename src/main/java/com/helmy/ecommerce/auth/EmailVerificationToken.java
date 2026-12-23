@@ -1,5 +1,7 @@
 package com.helmy.ecommerce.auth;
 
+import com.helmy.ecommerce.common.AuditedEntity;
+
 import com.helmy.ecommerce.user.User;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
@@ -12,7 +14,7 @@ import java.time.LocalDateTime;
 @Entity
 @Getter
 @Setter
-public class EmailVerificationToken {
+public class EmailVerificationToken extends AuditedEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -21,13 +23,14 @@ public class EmailVerificationToken {
     @JsonIgnore
     private String tokenHash;
 
-    @OneToOne
+    @OneToOne(fetch = FetchType.LAZY, optional = false)
     @JsonIgnore
     private User user;
 
     @Enumerated(EnumType.STRING)
     private Purpose purpose;
 
+    @Column(nullable = false)
     private LocalDateTime expiryDate;
 
     public enum Purpose {

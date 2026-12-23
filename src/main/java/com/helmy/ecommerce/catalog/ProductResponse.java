@@ -1,8 +1,9 @@
 package com.helmy.ecommerce.catalog;
+import java.math.BigDecimal;
 
 import java.util.List;
 
-public record ProductResponse(Long id, String name, String description, Integer stock, Double price,
+public record ProductResponse(Long id, String name, String description, Integer stock, BigDecimal price,
                               String currency, Boolean isAvailable, CategoryResponse category,
                               List<ImageResponse> images) {
     public static ProductResponse from(Product product) {

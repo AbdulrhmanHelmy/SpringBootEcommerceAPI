@@ -1,4 +1,7 @@
 package com.helmy.ecommerce.payment;
+import java.math.BigDecimal;
+
+import com.helmy.ecommerce.common.AuditedEntity;
 
 import com.helmy.ecommerce.user.User;
 
@@ -13,23 +16,28 @@ import java.time.LocalDateTime;
 @Entity
 @Getter
 @Setter
-public class Payment {
+public class Payment extends AuditedEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-    @ManyToOne
-
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JsonIgnore
     private User user;
-    @OneToOne
+    @OneToOne(fetch = FetchType.LAZY, optional = false)
     private Order order;
-    private Double amount;
+    @Column(precision = 19, scale = 2, nullable = false)
+    private BigDecimal amount;
 
+    @Column(nullable = false, length = 3)
+    private String currency = "EGP";
+
+    @Column(nullable = false)
     private LocalDateTime date;
     @Enumerated(EnumType.STRING)
     private PaymentMethod method;
 
     @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
     private PaymentStatus status;
 
 }

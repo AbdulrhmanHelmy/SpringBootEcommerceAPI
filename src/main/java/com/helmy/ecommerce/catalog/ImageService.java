@@ -30,7 +30,7 @@ public class ImageService {
     }
 
     @Transactional
-    public Image upload(MultipartFile file) {
+    public Image upload(Product product, MultipartFile file) {
         byte[] content = validatedContent(file);
         Map<?, ?> result = uploadToProvider(content);
         Object url = result == null ? null : result.get("secure_url");
@@ -42,6 +42,7 @@ public class ImageService {
         Image image = new Image();
         image.setUrl(secureUrl);
         image.setPubID(id);
+        image.setProduct(product);
         return images.save(image);
     }
 

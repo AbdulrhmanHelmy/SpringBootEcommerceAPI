@@ -27,14 +27,14 @@ public class WishlistService {
     @Transactional
     public WishlistResponse add(Long productId) {
         FavList list = getOrCreate(users.getCurrentUser());
-        list.addItem(products.getProductById(productId));
+        list.addItem(products.lockProduct(productId));
         return WishlistResponse.from(lists.save(list));
     }
 
     @Transactional
     public WishlistResponse remove(Long productId) {
         FavList list = getOrCreate(users.getCurrentUser());
-        list.removeItem(products.getProductById(productId));
+        list.removeItem(products.lockProduct(productId));
         return WishlistResponse.from(lists.save(list));
     }
 
@@ -44,10 +44,11 @@ public class WishlistService {
     }
 
     private FavList getOrCreate(User user) {
-        FavList list = lists.findByUser(user);
+        User locked = users.lockUser(user.getId());
+        FavList list = lists.findByUser(locked);
         if (list == null) {
             list = new FavList();
-            list.setUser(user);
+            list.setUser(locked);
             list.setProducts(new ArrayList<>());
             return lists.save(list);
         }

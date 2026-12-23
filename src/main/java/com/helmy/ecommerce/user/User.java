@@ -1,4 +1,8 @@
 package com.helmy.ecommerce.user;
+import org.hibernate.annotations.BatchSize;
+import java.math.BigDecimal;
+
+import com.helmy.ecommerce.common.AuditedEntity;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
@@ -13,22 +17,31 @@ import java.util.Collections;
 
 @Setter
 @Entity
+@BatchSize(size = 32)
 @Getter
-public class User implements UserDetails {
+public class User extends AuditedEntity implements UserDetails {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(unique = true, length = 254)
+    @Version
+    private Long version;
+
+    @Column(unique = true, length = 254, nullable = false)
     private String email;
 
     private String username;
 
     @JsonIgnore
+    @Column(nullable = false)
     private String password;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
     private Role role = Role.USER;
-    private Double balance = 0.0;
+    @Column(precision = 19, scale = 2, nullable = false)
+    private BigDecimal balance = com.helmy.ecommerce.common.Money.ZERO;
+    @Column(nullable = false)
     private Boolean isActive = true;
 
     @Column(nullable = false)

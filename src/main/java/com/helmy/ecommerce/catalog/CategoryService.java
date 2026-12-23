@@ -1,6 +1,7 @@
 package com.helmy.ecommerce.catalog;
 
 import com.helmy.ecommerce.common.PageResponse;
+import com.helmy.ecommerce.common.ConflictException;
 import com.helmy.ecommerce.common.ResourceNotFoundException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -35,7 +36,11 @@ public class CategoryService {
 
     @Transactional
     public void delete(Long id) {
-        categories.delete(findEntity(id));
+        Category category = findEntity(id);
+        if (products.existsByCategory_Id(id)) {
+            throw new ConflictException("Category contains products");
+        }
+        categories.delete(category);
     }
 
     @Transactional(readOnly = true)

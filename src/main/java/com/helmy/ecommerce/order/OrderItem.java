@@ -1,4 +1,7 @@
 package com.helmy.ecommerce.order;
+import java.math.BigDecimal;
+
+import com.helmy.ecommerce.common.AuditedEntity;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.helmy.ecommerce.catalog.Product;
@@ -9,17 +12,24 @@ import lombok.Setter;
 @Entity
 @Setter
 @Getter
-public class OrderItem {
+public class OrderItem extends AuditedEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
     private Product product;
 
-    private Double price;
+    @Column(precision = 19, scale = 2, nullable = false)
+    private BigDecimal price;
+
+    @Column(nullable = false)
+    private String productName;
+
+    @Column(nullable = false, length = 3)
+    private String productCurrency;
 
     private int quantity;
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JsonIgnore
     private Order order;
 
