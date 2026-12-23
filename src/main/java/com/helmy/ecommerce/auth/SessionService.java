@@ -1,10 +1,14 @@
 package com.helmy.ecommerce.auth;
 
+import com.helmy.ecommerce.user.Role;
 import com.helmy.ecommerce.user.User;
+import com.helmy.ecommerce.user.UserProfile;
 import com.helmy.ecommerce.user.UserRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -80,6 +84,18 @@ public class SessionService {
             throw invalidSession();
         }
         return user;
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional
+    public UserProfile setCustomerActive(Long id, boolean active) {
+        User user = lockUser(id);
+        if (user.getRole() != Role.USER) {
+            throw new AccessDeniedException("Only customers may be managed");
+        }
+        user.setIsActive(active);
+        sessions.revokeAll(id, LocalDateTime.now(ZoneOffset.UTC));
+        return UserProfile.from(user);
     }
 
     @Transactional

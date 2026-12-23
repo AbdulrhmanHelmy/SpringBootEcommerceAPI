@@ -35,7 +35,7 @@ public class Cart extends AuditedEntity {
     }
 
     public void addItem(Product product, int quantity) {
-        if (quantity <= 0 || exceedsStock(product, quantity)) {
+        if (quantity <= 0 || !Boolean.TRUE.equals(product.getIsAvailable()) || exceedsStock(product, quantity)) {
             throw new ConflictException("Insufficient stock");
         }
         CartItem existingItem = cartItemList.stream()
@@ -64,7 +64,7 @@ public class Cart extends AuditedEntity {
     }
 
     public void updateQuantity(Product product, int quantity) {
-        if (quantity < 0 || exceedsStock(product, quantity)) {
+        if (quantity < 0 || (quantity > 0 && (!Boolean.TRUE.equals(product.getIsAvailable()) || exceedsStock(product, quantity)))) {
             throw new ConflictException("Insufficient stock");
         }
         CartItem existingItem = cartItemList.stream()

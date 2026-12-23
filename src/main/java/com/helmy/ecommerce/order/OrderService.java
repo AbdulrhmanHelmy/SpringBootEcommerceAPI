@@ -10,6 +10,7 @@ import com.helmy.ecommerce.common.Money;
 import com.helmy.ecommerce.common.PageResponse;
 import com.helmy.ecommerce.common.ResourceNotFoundException;
 import com.helmy.ecommerce.payment.Payment;
+import com.helmy.ecommerce.payment.PaymentMethod;
 import com.helmy.ecommerce.payment.PaymentStatus;
 import com.helmy.ecommerce.promotion.Coupon;
 import com.helmy.ecommerce.promotion.CouponService;
@@ -23,13 +24,18 @@ import org.springframework.data.domain.Sort;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.Comparator;
+import java.util.HexFormat;
 import java.util.Objects;
 
 @Service
@@ -51,15 +57,27 @@ public class OrderService {
         this.entityManager = entityManager;
     }
 
-    @Transactional
-    public OrderResponse checkout(OrderRequest request) {
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public OrderResponse checkout(OrderRequest request, String key) {
         Cart cart = carts.getOrCreateCart(users.getCurrentUser());
         User user = cart.getUser();
+        String fingerprint = key == null ? null : fingerprint(request);
+        if (key != null) {
+            var existing = orders.findByUserIdAndCheckoutKey(user.getId(), key);
+            if (existing.isPresent()) {
+                if (!fingerprint.equals(existing.get().getCheckoutFingerprint())) {
+                    throw new ConflictException("Idempotency key is already used for another request");
+                }
+                return OrderResponse.from(existing.get());
+            }
+        }
         if (cart.getCartItemList().isEmpty()) {
             throw new ConflictException("Cart is empty");
         }
         Order order = new Order();
         order.setUser(user);
+        order.setCheckoutKey(key);
+        order.setCheckoutFingerprint(fingerprint);
         order.setAddress(request.address());
         order.setPhone1(request.phone1());
         order.setPhone2(request.phone2());
@@ -131,18 +149,58 @@ public class OrderService {
                 .map(OrderResponse::from));
     }
 
-    @Transactional
+    @Transactional(readOnly = true)
+    public PageResponse<OrderResponse> history(int page, int size) {
+        return PageResponse.from(orders.findByUserId(users.currentUserId(), PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id"))).map(OrderResponse::from));
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public OrderResponse transition(Long id, OrderTransitionRequest request) {
+        Order order = lockOrder(id);
+        OrderStatus current = order.getOrderStatus();
+        if (current == request.status()) {
+            return OrderResponse.from(order);
+        }
+        boolean allowed = switch (current) {
+            case NEW -> request.status() == OrderStatus.PROCESSING;
+            case PROCESSING -> request.status() == OrderStatus.SHIPPED;
+            case SHIPPED -> request.status() == OrderStatus.DELIVERED;
+            default -> false;
+        };
+        if (!allowed) {
+            throw new ConflictException("Invalid order status transition");
+        }
+        Payment payment = order.getPayment();
+        if (payment == null || (payment.getStatus() != PaymentStatus.PAID
+                && payment.getMethod() != PaymentMethod.CASH_ON_DELIVERY)) {
+            throw new ConflictException("Payment is not ready for fulfillment");
+        }
+        if (request.status() == OrderStatus.SHIPPED) {
+            if (request.trackingNumber() == null || request.trackingNumber().isBlank()) {
+                throw new IllegalArgumentException("Tracking number required");
+            }
+            order.setTrackingNumber(request.trackingNumber());
+        }
+        if (request.status() == OrderStatus.DELIVERED && payment.getStatus() != PaymentStatus.PAID) {
+            throw new ConflictException("Payment must be collected before delivery");
+        }
+        order.setOrderStatus(request.status());
+        return OrderResponse.from(order);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void cancelOrder(Long id) {
         Order order = lockOrder(id);
         if (order.getOrderStatus() == OrderStatus.CANCELED) {
             return;
         }
-        if (order.getOrderStatus() == OrderStatus.SHIPPED || order.getOrderStatus() == OrderStatus.DELIVERED) {
+        if (order.getOrderStatus() == OrderStatus.SHIPPED || order.getOrderStatus() == OrderStatus.DELIVERED || order.getOrderStatus() == OrderStatus.RETURNED) {
             throw new ConflictException("Order cannot be canceled after shipment");
         }
         if (order.getPayment() != null && order.getPayment().getStatus() == PaymentStatus.PAID
-                && !"EGP".equals(order.getCurrency())) {
-            throw new ConflictException("Wallet refund requires EGP currency");
+                && order.getPayment().getMethod() != PaymentMethod.TEST) {
+            throw new ConflictException("Paid external orders require provider reconciliation");
         }
         for (OrderItem item : order.getOrderItems().stream()
                 .sorted(Comparator.comparing(line -> line.getProduct().getId())).toList()) {
@@ -154,12 +212,36 @@ public class OrderService {
         }
         if (order.getPayment() != null && order.getPayment().getStatus() == PaymentStatus.PAID) {
             order.getPayment().setStatus(PaymentStatus.REFUNDED);
-            users.addBalance(order.getUser(), order.getTotalAmount());
+        }
+        if (order.getPayment() != null && order.getPayment().getStatus() == PaymentStatus.PENDING) {
+            order.getPayment().setStatus(PaymentStatus.FAILED);
         }
         order.setOrderStatus(OrderStatus.CANCELED);
     }
 
-    @Transactional
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public OrderResponse returnOrder(Long id, boolean cashRefundConfirmed) {
+        Order order = lockOrder(id);
+        if (order.getOrderStatus() == OrderStatus.RETURNED) {
+            return OrderResponse.from(order);
+        }
+        if (order.getOrderStatus() != OrderStatus.DELIVERED || order.getPayment() == null
+                || order.getPayment().getStatus() != PaymentStatus.PAID || order.getPayment().getMethod() == null
+                || !order.getPayment().getMethod().canRefund(cashRefundConfirmed)) {
+            throw new ConflictException("Delivered order and confirmed refund are required");
+        }
+        for (OrderItem item : order.getOrderItems().stream()
+                .sorted(Comparator.comparing(line -> line.getProduct().getId())).toList()) {
+            Product product = products.lockProduct(item.getProduct().getId());
+            products.updateStock(product, item.getQuantity(), true);
+        }
+        order.getPayment().setStatus(PaymentStatus.REFUNDED);
+        order.setOrderStatus(OrderStatus.RETURNED);
+        return OrderResponse.from(order);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void deleteOrder(Long id) {
         Order order = lockOrder(id);
         if (order.getPayment() != null || !order.getOrderItems().isEmpty() || order.getCoupon() != null) {
@@ -168,11 +250,10 @@ public class OrderService {
         orders.delete(order);
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public OrderResponse updateOrder(Long id, OrderUpdateRequest request) {
         Order order = lockOrder(id);
-        if (order.getOrderStatus() == OrderStatus.SHIPPED || order.getOrderStatus() == OrderStatus.DELIVERED
-                || order.getOrderStatus() == OrderStatus.CANCELED) {
+        if (order.getOrderStatus() != OrderStatus.NEW || (order.getPayment() != null && order.getPayment().getStatus() != PaymentStatus.PENDING)) {
             throw new ConflictException("Order cannot be updated in its current state");
         }
         if (request.address() != null && !request.address().isBlank()) {
@@ -184,7 +265,7 @@ public class OrderService {
         if (request.phone2() != null && !request.phone2().isBlank()) {
             order.setPhone2(request.phone2());
         }
-        if (request.couponCode() != null && !request.couponCode().isBlank()
+        if (request.couponCode() != null
                 && !request.couponCode().equalsIgnoreCase(Objects.requireNonNullElse(order.getCouponCodeSnapshot(), ""))) {
             if (order.getPayment() == null || order.getPayment().getStatus() != PaymentStatus.PENDING) {
                 throw new ConflictException("Coupon cannot be changed after payment processing");
@@ -192,10 +273,38 @@ public class OrderService {
             BigDecimal subtotal = order.getOrderItems().stream()
                     .map(item -> item.getPrice().multiply(BigDecimal.valueOf(item.getQuantity())))
                     .reduce(Money.ZERO, BigDecimal::add);
-            applyCoupon(order, request.couponCode(), Money.amount(subtotal));
+            if (request.couponCode().isBlank()) {
+                if (order.getCoupon() != null) {
+                    coupons.release(order.getCoupon().getId());
+                }
+                order.setCoupon(null);
+                order.setCouponCodeSnapshot(null);
+                order.setCouponDiscountTypeSnapshot(null);
+                order.setCouponDiscountValueSnapshot(null);
+                order.setDiscountAmount(Money.ZERO);
+                order.setTotalAmount(Money.amount(subtotal));
+            } else {
+                applyCoupon(order, request.couponCode(), Money.amount(subtotal));
+            }
             order.getPayment().setAmount(order.getTotalAmount());
         }
         return OrderResponse.from(order);
+    }
+
+    private String fingerprint(OrderRequest request) {
+        StringBuilder input = new StringBuilder();
+        for (String value : new String[]{request.address(), request.phone1(), request.phone2(), request.couponCode()}) {
+            input.append(value == null ? -1 : value.length()).append(':');
+            if (value != null) {
+                input.append(value);
+            }
+        }
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(input.toString().getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException(exception);
+        }
     }
 
     private void authorize(Long ownerId) {

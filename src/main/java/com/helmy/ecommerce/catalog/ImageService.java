@@ -1,7 +1,6 @@
 package com.helmy.ecommerce.catalog;
 
 import com.cloudinary.Cloudinary;
-import com.cloudinary.utils.ObjectUtils;
 import com.helmy.ecommerce.common.ExternalServiceException;
 import com.helmy.ecommerce.common.UploadTooLargeException;
 import org.springframework.stereotype.Service;
@@ -23,10 +22,12 @@ public class ImageService {
     private static final int MAX_DIMENSION = 4096;
     private final Cloudinary cloudinary;
     private final ImageRepository images;
+    private final ImageCleanupService cleanup;
 
-    public ImageService(Cloudinary cloudinary, ImageRepository images) {
+    public ImageService(Cloudinary cloudinary, ImageRepository images, ImageCleanupService cleanup) {
         this.cloudinary = cloudinary;
         this.images = images;
+        this.cleanup = cleanup;
     }
 
     @Transactional
@@ -39,6 +40,7 @@ public class ImageService {
                 || id.isBlank() || !isSecureUrl(secureUrl)) {
             throw new ExternalServiceException(null);
         }
+        cleanup.compensateAfterRollback(id);
         Image image = new Image();
         image.setUrl(secureUrl);
         image.setPubID(id);
@@ -48,18 +50,9 @@ public class ImageService {
 
     @Transactional
     public void delete(Image image) {
-        Map<?, ?> result;
-        try {
-            result = cloudinary.uploader().destroy(image.getPubID(), ObjectUtils.emptyMap());
-        } catch (IOException | RuntimeException exception) {
-            throw new ExternalServiceException(exception);
-        }
-        if (result == null || (!"ok".equals(result.get("result")) && !"not found".equals(result.get("result")))) {
-            throw new ExternalServiceException(null);
-        }
+        cleanup.deleteAfterCommit(image.getPubID());
         images.delete(image);
     }
-
     private Map<?, ?> uploadToProvider(byte[] content) {
         try {
             return cloudinary.uploader().upload(content, Map.of("resource_type", "image"));

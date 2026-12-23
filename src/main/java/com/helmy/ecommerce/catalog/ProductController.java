@@ -14,9 +14,11 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 @RequestMapping({"/v1/product", "/product"})
 public class ProductController {
     private final ProductService products;
+    private final ImageCleanupService cleanup;
 
-    public ProductController(ProductService products) {
+    public ProductController(ProductService products, ImageCleanupService cleanup) {
         this.products = products;
+        this.cleanup = cleanup;
     }
 
     @GetMapping
@@ -24,6 +26,44 @@ public class ProductController {
             @RequestParam(defaultValue = "0") @Min(0) @Max(10000) int page,
             @RequestParam(defaultValue = "15") @Min(1) @Max(100) int size) {
         return new ApiResponse<>("Products retrieved", products.list(page, size));
+    }
+
+    @GetMapping("/search")
+    public ApiResponse<PageResponse<ProductResponse>> search(@RequestParam(required = false) @Size(max = 100) String term,
+            @RequestParam(required = false) @Positive Long category, @RequestParam(required = false) Boolean available,
+            @RequestParam(defaultValue = "id") @Pattern(regexp = "id|price|price-desc|name") String sort,
+            @RequestParam(defaultValue = "0") @Min(0) @Max(10000) int page,
+            @RequestParam(defaultValue = "15") @Min(1) @Max(100) int size) {
+        return new ApiResponse<>("Products retrieved", products.search(term, category, available, sort, page, size));
+    }
+
+    @GetMapping("/slug/{slug}")
+    public ApiResponse<ProductResponse> slug(@PathVariable @Size(max = 120) String slug) {
+        return new ApiResponse<>("Product retrieved", products.bySlug(slug));
+    }
+
+    @GetMapping("/admin/inventory/{id}/movements")
+    public ApiResponse<PageResponse<InventoryResponse>> movements(@PathVariable @Positive Long id,
+            @RequestParam(defaultValue = "0") @Min(0) @Max(10000) int page,
+            @RequestParam(defaultValue = "15") @Min(1) @Max(100) int size) {
+        return new ApiResponse<>("Inventory movements retrieved", products.movements(id, page, size));
+    }
+
+    @GetMapping("/admin/inventory/{id}/reconcile")
+    public ApiResponse<InventoryResponse.Reconciliation> reconcile(@PathVariable @Positive Long id) {
+        return new ApiResponse<>("Inventory reconciled", products.reconcile(id));
+    }
+
+    @PostMapping("/admin/images/cleanup")
+    public ApiResponse<Long> retryImageCleanup() {
+        return new ApiResponse<>("Pending image cleanup operations", cleanup.retry());
+    }
+
+    @GetMapping("/admin/inventory/low-stock")
+    public ApiResponse<PageResponse<ProductResponse>> lowStock(@RequestParam(defaultValue = "5") @Min(0) int threshold,
+            @RequestParam(defaultValue = "0") @Min(0) @Max(10000) int page,
+            @RequestParam(defaultValue = "15") @Min(1) @Max(100) int size) {
+        return new ApiResponse<>("Low stock products retrieved", products.lowStock(threshold, page, size));
     }
 
     @GetMapping("/category")

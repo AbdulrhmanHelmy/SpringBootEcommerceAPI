@@ -82,6 +82,21 @@ public class CouponService {
     }
 
     @Transactional(readOnly = true)
+    public CouponQuote quote(String code, BigDecimal subtotal) {
+        Coupon coupon = coupons.findByCode(normalize(code)).orElseThrow(() -> new ResourceNotFoundException("Coupon not found"));
+        BigDecimal amount = Money.amount(subtotal);
+        if (amount.compareTo(coupon.getMinOrderValue()) < 0 || coupon.getExpiryDate().isBefore(LocalDate.now())
+                || coupon.getUsedCount() >= coupon.getMaxUsage()) {
+            throw new ConflictException("Coupon is not eligible");
+        }
+        BigDecimal discount = coupon.getDiscountType() == DiscountType.PERCENTAGE
+                ? Money.percentage(amount, coupon.getDiscountValue()) : coupon.getDiscountValue();
+        return new CouponQuote(coupon.getCode(), discount.min(amount), amount.subtract(discount.min(amount)));
+    }
+
+    public record CouponQuote(String code, BigDecimal discount, BigDecimal total) {}
+
+    @Transactional(readOnly = true)
     public PageResponse<CouponResponse> list(int page, int size) {
         return PageResponse.from(coupons.findAll(PageRequest.of(page, size, Sort.by("id"))).map(CouponResponse::from));
     }

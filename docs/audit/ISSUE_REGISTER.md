@@ -112,3 +112,15 @@ The existing database is untouched. Core domain invariants, provider compensatio
 | DB-06 | Verified locally | Obsolete Date query removed, UTC entity creation/update callbacks and aggregate version lifecycle tested. Bulk session revocation records its separate lifecycle timestamp. |
 | SEC-13 | Verified on legacy fixtures | Raw token columns removed, old session revoked, Phase 2 hashed credentials retained. Live data inventory, backup and operator approval remain required. |
 | CART-01–03, INV, ORD, COUPON, PAY, CAT | Partial | Infrastructure and transaction invariants implemented, with representative concurrency tests. Complete workflow acceptance remains Phase 4. |
+
+## Phase 4 verification update
+
+| ID | Status | Evidence and scope |
+|---|---|---|
+| CART-01–03 | Verified locally | Cumulative limits, availability, server totals, serialized customer mutations and shared wishlist membership. |
+| INV-01–02 | Verified locally | Row locking, stock movements, restoration, reconciliation and low-stock endpoint; reservation occurs only at checkout. |
+| ORD-01–05 | Verified locally | Idempotent checkout key, state matrix, refund/cancellation, customer history, historical snapshots, shipment/tracking and administered returns. |
+| COUPON-01–03 | Verified locally | Quote, exact totals, reuse/replacement/removal, limited concurrent redemption and historical terms. |
+| PAY-01–02 | Verified for configured methods | TEST and COD state transitions, idempotent local confirmation/refund and reconciliation. External provider sandbox and webhook verification require provider setup. |
+| CAT-01–02 | Verified locally | SKU and slug, catalog search/filter/sort, paginated reads, protected history and image cleanup retry and compensation. Independent SKUs represent separately stocked products. |
+| USER-01 | Verified locally | Profile, owner-scoped addresses, customer history and administrator management with session revocation. |

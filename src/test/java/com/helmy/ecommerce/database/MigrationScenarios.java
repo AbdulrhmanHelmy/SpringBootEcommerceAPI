@@ -19,11 +19,11 @@ abstract class MigrationScenarios {
     void cleanSchemaEnforcesConstraintsAndCanBeMigratedAgain() throws SQLException {
         Flyway flyway = flyway();
         flyway.clean();
-        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(2);
+        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(3);
         assertThat(flyway.migrate().migrationsExecuted).isZero();
         execute("INSERT INTO category(id,name,created_at,updated_at) VALUES (1,'Books',NOW(),NOW())");
-        assertThrows(SQLException.class, () -> execute("INSERT INTO product(name,stock,price,currency,is_available,category_id,created_at,updated_at) VALUES ('Book',-1,10,'EGP',1,1,NOW(),NOW())"));
-        assertThrows(SQLException.class, () -> execute("INSERT INTO product(name,stock,price,currency,is_available,category_id,created_at,updated_at) VALUES ('Book',1,10,'EGP',1,99,NOW(),NOW())"));
+        assertThrows(SQLException.class, () -> execute("INSERT INTO product(name,stock,price,currency,is_available,category_id,created_at,updated_at,sku,slug) VALUES ('Book',-1,10,'EGP',1,1,NOW(),NOW(),'SKU-1','book')"));
+        assertThrows(SQLException.class, () -> execute("INSERT INTO product(name,stock,price,currency,is_available,category_id,created_at,updated_at,sku,slug) VALUES ('Book',1,10,'EGP',1,99,NOW(),NOW(),'SKU-1','book')"));
         assertThat(scalar("SELECT column_type FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='product' AND column_name='price'")).isEqualTo("decimal(19,2)");
         assertThat(scalar("EXPLAIN FORMAT=JSON SELECT id FROM product FORCE INDEX(ix_v2_product_category_id) WHERE category_id=1 ORDER BY id")).contains("ix_v2_product_category_id");
     }
@@ -43,7 +43,7 @@ abstract class MigrationScenarios {
         execute("DROP TABLE flyway_schema_history");
         Flyway flyway = flyway();
         flyway.baseline();
-        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(1);
+        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(2);
         assertThat(scalar("SELECT balance FROM user WHERE id=11")).isEqualTo("12.35");
         assertThat(scalar("SELECT role FROM user WHERE id=11")).isEqualTo("USER");
         assertThat(scalar("SELECT product_name FROM order_item WHERE id=61")).isEqualTo("Book");

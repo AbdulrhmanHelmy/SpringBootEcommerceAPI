@@ -25,6 +25,15 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     @Query("select p from Product p where p.id = :id")
     Optional<Product> findByIdForUpdate(@Param("id") Long id);
 
+    @EntityGraph(attributePaths = "category")
+    @Query("select p from Product p where (:term is null or lower(p.name) like lower(concat('%',:term,'%')) or lower(p.sku) like lower(concat('%',:term,'%'))) and (:category is null or p.category.id=:category) and (:available is null or p.isAvailable=:available)")
+    Page<Product> search(String term, Long category, Boolean available, Pageable pageable);
+
+    @EntityGraph(attributePaths = "category")
+    Page<Product> findByStockLessThanEqual(int threshold, Pageable pageable);
+
+    Optional<Product> findBySlug(String slug);
+
     boolean existsByCategory_Id(Long categoryId);
 
     @Query("select count(i)>0 from OrderItem i where i.product.id=:id")

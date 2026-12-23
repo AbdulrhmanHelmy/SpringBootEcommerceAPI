@@ -15,6 +15,9 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     @EntityGraph(attributePaths = {"user", "coupon"})
     Page<Order> findAll(Pageable pageable);
 
+    Page<Order> findByUserId(Long userId, Pageable pageable);
+    Optional<Order> findByUserIdAndCheckoutKey(Long userId, String checkoutKey);
+
     @Query("select o.user.id from Order o where o.id = :id")
     Optional<Long> findOwnerId(@Param("id") Long id);
 

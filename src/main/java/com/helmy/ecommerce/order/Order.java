@@ -42,6 +42,12 @@ public class Order extends AuditedEntity {
     private Coupon coupon;
 
     private String address;
+    @Column(length = 128)
+    private String checkoutKey;
+    @Column(length = 64)
+    private String checkoutFingerprint;
+    @Column(length = 100)
+    private String trackingNumber;
 
     private String phone1;
 

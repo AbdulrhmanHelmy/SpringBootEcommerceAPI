@@ -1,6 +1,22 @@
 # Ecommerce API
 
-Java 21 and Spring Boot 4.1.4 ecommerce backend being developed into version 2.0. The original project includes catalog, account registration, cart, favourites, coupons, checkout and demonstration payment operations. Phases 1–3 implement the authentication lifecycle, domain-oriented modules, typed versioned API, validation, bounded pagination and versioned database migrations.
+Java 21 and Spring Boot 4.1.4 ecommerce backend being developed into version 2.0. The original project includes catalog, account registration, cart, favourites, coupons, checkout and demonstration payment operations. Phases 1–4 implement authentication, domain-oriented modules, a typed versioned API, database migrations and core commerce workflows. The [earlier EcommerceSpringBoot project](https://github.com/AbdulrhmanHelmy/EcommerceSpringBoot) is the initial portfolio implementation.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  Client --> Security[Spring Security and JWT]
+  Security --> Controllers[REST controllers and DTOs]
+  Controllers --> Services[Domain services]
+  Services --> Repositories[Spring Data JPA]
+  Repositories --> MySQL
+  Services --> Mail[SMTP]
+  Services --> Images[Cloudinary]
+  Services --> Payment[Test and COD payment policies]
+```
+
+Controllers map HTTP requests to validated DTOs and service operations. Domain services enforce transactional rules, and Flyway owns the MySQL schema. The generated OpenAPI documentation is available at `/api/swagger-ui/index.html` when running locally with the example context path.
 
 ## Development configuration
 
@@ -16,7 +32,7 @@ Build the backend and run the default tests:
 ./mvnw.cmd -B clean verify
 ```
 
-The real-MySQL security suite is enabled by the dedicated test database environment variables described in [Phase 3 test report](docs/testing/PHASE_3_TEST_REPORT.md).
+The real-MySQL security suite is enabled by the dedicated test database environment variables described in [Phase 4 test report](docs/testing/PHASE_4_TEST_REPORT.md).
 
 ## Documentation
 
@@ -25,6 +41,12 @@ The real-MySQL security suite is enabled by the dedicated test database environm
 - [Database migration](docs/deployment/DATABASE_MIGRATION.md)
 - [Version 1 API reference](docs/api/API_REFERENCE.md)
 - [API error contract](docs/api/ERROR_CONTRACT.md)
+- [Phase 4 completion report](docs/project/PHASE_4_REPORT.md)
+- [Phase 4 tests](docs/testing/PHASE_4_TEST_REPORT.md)
+- [Order lifecycle](docs/architecture/ORDER_LIFECYCLE.md)
+- [Inventory management](docs/architecture/INVENTORY_MANAGEMENT.md)
+- [Payment lifecycle](docs/architecture/PAYMENT_LIFECYCLE.md)
+- [Coupon rules](docs/architecture/COUPON_RULES.md)
 - [Phase 3 completion report](docs/project/PHASE_3_REPORT.md)
 - [Phase 3 test report](docs/testing/PHASE_3_TEST_REPORT.md)
 - [Phase 2 completion report](docs/project/PHASE_2_REPORT.md)

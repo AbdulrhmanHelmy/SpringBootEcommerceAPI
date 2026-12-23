@@ -8,7 +8,7 @@ import java.util.List;
 
 public record OrderResponse(Long id, List<Item> orderItems, AppliedCoupon coupon, String address,
                             String phone1, String phone2, BigDecimal totalAmount, String currency,
-                            BigDecimal discountAmount, OrderStatus orderStatus) {
+                            BigDecimal discountAmount, OrderStatus orderStatus, String trackingNumber) {
     public record Item(Long id, ProductResponse product, BigDecimal price, int quantity,
                        String productName, String productCurrency) {
     }
@@ -24,6 +24,6 @@ public record OrderResponse(Long id, List<Item> orderItems, AppliedCoupon coupon
                 .map(item -> new Item(item.getId(), ProductResponse.from(item.getProduct()), item.getPrice(),
                         item.getQuantity(), item.getProductName(), item.getProductCurrency()))
                 .toList(), applied, order.getAddress(), order.getPhone1(), order.getPhone2(),
-                order.getTotalAmount(), order.getCurrency(), order.getDiscountAmount(), order.getOrderStatus());
+                order.getTotalAmount(), order.getCurrency(), order.getDiscountAmount(), order.getOrderStatus(), order.getTrackingNumber());
     }
 }

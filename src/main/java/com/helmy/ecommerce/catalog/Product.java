@@ -23,6 +23,10 @@ public class Product extends AuditedEntity {
     private Long version;
     @Column(nullable = false)
     private String name;
+    @Column(nullable = false, unique = true, length = 64)
+    private String sku;
+    @Column(nullable = false, unique = true, length = 120)
+    private String slug;
     private String description;
     @Column(nullable = false)
     private Integer stock;

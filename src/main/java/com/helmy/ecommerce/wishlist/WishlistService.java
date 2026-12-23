@@ -5,6 +5,7 @@ import com.helmy.ecommerce.user.User;
 import com.helmy.ecommerce.user.UserService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
 import java.util.ArrayList;
 
 @Service
@@ -19,26 +20,26 @@ public class WishlistService {
         this.users = users;
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public WishlistResponse get() {
         return WishlistResponse.from(getOrCreate(users.getCurrentUser()));
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public WishlistResponse add(Long productId) {
         FavList list = getOrCreate(users.getCurrentUser());
         list.addItem(products.lockProduct(productId));
         return WishlistResponse.from(lists.save(list));
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public WishlistResponse remove(Long productId) {
         FavList list = getOrCreate(users.getCurrentUser());
         list.removeItem(products.lockProduct(productId));
         return WishlistResponse.from(lists.save(list));
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void clear() {
         getOrCreate(users.getCurrentUser()).deleteAll();
     }

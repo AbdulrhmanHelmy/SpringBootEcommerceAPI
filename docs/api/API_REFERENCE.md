@@ -74,4 +74,31 @@ See [authentication API](AUTHENTICATION.md) for payload details and token rotati
 | DELETE | /v1/orders/{id} | U | 204 | owner or ADMIN |
 | POST | /v1/payment/test | U | 200 | orderId; owner or ADMIN |
 
-The test payment records TEST as the selected method and returns its actual status (typically PENDING); no provider payment is processed. Money is returned as JSON decimal numbers with two-digit scale in storage. Checkout records order currency, discountAmount, and order lines with productName and productCurrency snapshots. Coupon terms reflect checkout-time values. A mixed-currency or empty cart and insufficient stock return 409. Repeated cancellation is safe; historical orders with lines or payments cannot be deleted. Further state transition policies and customer history endpoints are planned for Phase 4. See [error contract](ERROR_CONTRACT.md) for error payload and status definitions.
+The test payment records TEST as the selected method and returns its actual status (typically PENDING). Demonstration confirmation and cash collection use the routes below. Neither initiates a gateway transaction. Money is returned as JSON decimal numbers with two-digit scale in storage. Checkout records order currency, discountAmount, and order lines with productName and productCurrency snapshots. Coupon terms reflect checkout-time values. A mixed-currency or empty cart and insufficient stock return 409. Repeated cancellation is safe; historical orders with lines or payments cannot be deleted. The order lifecycle and customer history routes are documented below. See [error contract](ERROR_CONTRACT.md) for error payload and status definitions.
+
+## Phase 4 commerce routes
+
+| Method | Relative path | Access | Behavior |
+|---|---|---|---|
+| GET | /v1/product/search | Public | term, category, available, sort (`id`, `price`, `price-desc`, `name`), page, size |
+| GET | /v1/product/slug/{slug} | Public | Product lookup by unique slug |
+| GET | /v1/product/admin/inventory/low-stock | Admin | threshold, page, size |
+| GET | /v1/product/admin/inventory/{id}/movements | Admin | Paginated signed stock movements |
+| GET | /v1/product/admin/inventory/{id}/reconcile | Admin | Compare movement balance and stock |
+| POST | /v1/product/admin/images/cleanup | Admin | Retry up to 100 queued provider deletions and return pending count |
+| GET | /v1/orders | Customer | Own order history, page and size |
+| PUT | /v1/orders/admin/{id}/status | Admin | status and trackingNumber for shipment |
+| PUT | /v1/orders/admin/{id}/return | Admin | Received returned goods; cashRefundConfirmed for COD |
+| GET | /v1/coupon/validate | Customer | code, subtotal; eligibility quote |
+| GET | /v1/payment/{orderId} | Owner or admin | Payment details |
+| POST | /v1/payment/test/confirm | Owner or admin | Confirm selected demonstration payment |
+| POST | /v1/payment/cod | Owner or admin | Select cash on delivery |
+| POST | /v1/payment/admin/cod/collect | Admin | Confirm physical cash collection after shipment |
+| GET | /v1/payment/admin/{orderId}/reconcile | Admin | Compare payment and order |
+| PUT | /v1/user | Customer | Update username |
+| GET / POST | /v1/user/addresses | Customer | List/create saved shipping addresses |
+| PUT / DELETE | /v1/user/addresses/{id} | Owner | Edit/remove address |
+| GET | /v1/admin/customers | Admin | Paginated customers |
+| PUT | /v1/admin/customers/{id}/active | Admin | active boolean; revoke existing sessions |
+
+Product create/update accepts optional `sku` and `slug`. Omitted creation identifiers are generated; omission on update preserves existing values. Cart responses include lineTotal and totals by currency. Checkout accepts an optional `Idempotency-Key` header (1–128 letters, digits, dots, underscores and hyphens); same-user replay of an identical request returns the existing order. Reusing a key with another payload returns 409. To clear a coupon from a new unpaid order, send an empty couponCode in the update request. Statuses and constraints follow the [order lifecycle](../architecture/ORDER_LIFECYCLE.md) and [payment lifecycle](../architecture/PAYMENT_LIFECYCLE.md).

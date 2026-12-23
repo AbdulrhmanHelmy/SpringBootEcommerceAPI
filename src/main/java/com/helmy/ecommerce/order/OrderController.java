@@ -20,8 +20,8 @@ public class OrderController {
 
     @PostMapping("/checkout")
     @ResponseStatus(HttpStatus.CREATED)
-    public ResponseEntity<ApiResponse<OrderResponse>> checkout(@Valid @RequestBody OrderRequest request) {
-        OrderResponse order = orders.checkout(request);
+    public ResponseEntity<ApiResponse<OrderResponse>> checkout(@Valid @RequestBody OrderRequest request, @RequestHeader(value = "Idempotency-Key", required = false) @Size(max = 128) @Pattern(regexp = "[A-Za-z0-9._-]+") String key) {
+        OrderResponse order = orders.checkout(request, key);
         return ResponseEntity.created(ServletUriComponentsBuilder.fromCurrentContextPath()
                         .path("/v1/orders/{id}").buildAndExpand(order.id()).toUri())
                 .body(new ApiResponse<>("Order created", order));
@@ -32,6 +32,23 @@ public class OrderController {
             @RequestParam(defaultValue = "0") @Min(0) @Max(10000) int page,
             @RequestParam(defaultValue = "15") @Min(1) @Max(100) int size) {
         return new ApiResponse<>("Orders retrieved", orders.getAllOrders(page, size));
+    }
+
+    @GetMapping
+    public ApiResponse<PageResponse<OrderResponse>> history(@RequestParam(defaultValue = "0") @Min(0) @Max(10000) int page,
+            @RequestParam(defaultValue = "15") @Min(1) @Max(100) int size) {
+        return new ApiResponse<>("Orders retrieved", orders.history(page, size));
+    }
+
+    @PutMapping("/admin/{id}/status")
+    public ApiResponse<OrderResponse> transition(@PathVariable @Positive Long id, @Valid @RequestBody OrderTransitionRequest request) {
+        return new ApiResponse<>("Order status updated", orders.transition(id, request));
+    }
+
+    @PutMapping("/admin/{id}/return")
+    public ApiResponse<OrderResponse> returnOrder(@PathVariable @Positive Long id,
+            @RequestParam(defaultValue = "false") boolean cashRefundConfirmed) {
+        return new ApiResponse<>("Order returned", orders.returnOrder(id, cashRefundConfirmed));
     }
 
     @GetMapping("/{id}")

@@ -383,6 +383,158 @@ class ApiContractIntegrationTest {
         assertThat(updated.getVersion()).isGreaterThan(initialVersion);
     }
 
+    @Test
+    void checkoutReplayPaymentFulfillmentAndInventoryReconcile() throws Exception {
+        String admin = token(Role.ADMIN);
+        String customer = token(Role.USER);
+        String other = token(Role.USER);
+        String category = unique("category");
+        createCategory(admin, category);
+        long product = createProduct(admin, category, "Unique workflow product", 3, 12.50);
+        mvc.perform(post("/v1/cart").param("productId", "" + product).param("quantity", "2")
+                .header("Authorization", bearer(customer))).andExpect(status().isOk());
+        mvc.perform(post("/v1/cart").param("productId", "" + product).param("quantity", "2")
+                .header("Authorization", bearer(customer))).andExpect(status().isConflict());
+        var request = Map.of("address", "123 Example Street", "phone1", "+201111111111");
+        long id;
+        CountDownLatch checkoutStart = new CountDownLatch(1);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var a = pool.submit(() -> { checkoutStart.await(); return mvc.perform(json(post("/v1/orders/checkout"), request, customer).header("Idempotency-Key", "checkout-1")).andReturn().getResponse(); });
+            var b = pool.submit(() -> { checkoutStart.await(); return mvc.perform(json(post("/v1/orders/checkout"), request, customer).header("Idempotency-Key", "checkout-1")).andReturn().getResponse(); });
+            checkoutStart.countDown();
+            var first = a.get(20, TimeUnit.SECONDS);
+            var second = b.get(20, TimeUnit.SECONDS);
+            assertThat(first.getStatus()).isEqualTo(201);
+            assertThat(second.getStatus()).isEqualTo(201);
+            id = mapper.readTree(first.getContentAsString()).get("data").get("id").longValue();
+            assertThat(mapper.readTree(second.getContentAsString()).get("data").get("id").longValue()).isEqualTo(id);
+        }
+        mvc.perform(json(post("/v1/orders/checkout"), Map.of("address", "Other Street", "phone1", "+201111111111"), customer)
+                .header("Idempotency-Key", "checkout-1")).andExpect(status().isConflict());
+        mvc.perform(json(post("/v1/orders/checkout"), request, customer).header("Idempotency-Key", "checkout-1"))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.data.id").value(id));
+        mvc.perform(get("/v1/orders").header("Authorization", bearer(customer)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.items[0].id").value(id));
+        mvc.perform(get("/v1/orders").header("Authorization", bearer(other)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.items").isEmpty());
+        mvc.perform(post("/v1/payment/cod").param("orderId", "" + id).header("Authorization", bearer(customer)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("PENDING"));
+        mvc.perform(json(put("/v1/orders/admin/" + id + "/status"), Map.of("status", "PROCESSING"), customer))
+                .andExpect(status().isForbidden());
+        mvc.perform(json(put("/v1/orders/admin/" + id + "/status"), Map.of("status", "PROCESSING"), admin))
+                .andExpect(status().isOk());
+        mvc.perform(json(put("/v1/orders/admin/" + id + "/status"), Map.of("status", "DELIVERED"), admin))
+                .andExpect(status().isConflict());
+        mvc.perform(json(put("/v1/orders/admin/" + id + "/status"), Map.of("status", "SHIPPED", "trackingNumber", "TRACK-1"), admin))
+                .andExpect(status().isOk());
+        for (int attempt = 0; attempt < 2; attempt++) {
+            mvc.perform(post("/v1/payment/admin/cod/collect").param("orderId", "" + id).header("Authorization", bearer(admin)))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("PAID"));
+        }
+        mvc.perform(json(put("/v1/orders/admin/" + id + "/status"), Map.of("status", "DELIVERED"), admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.trackingNumber").value("TRACK-1"));
+        mvc.perform(get("/v1/product/admin/inventory/" + product + "/reconcile").header("Authorization", bearer(admin)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.consistent").value(true))
+                .andExpect(jsonPath("$.data.stock").value(1));
+        mvc.perform(put("/v1/orders/admin/" + id + "/return").header("Authorization", bearer(admin)))
+                .andExpect(status().isConflict());
+        for (int attempt = 0; attempt < 2; attempt++) {
+            mvc.perform(put("/v1/orders/admin/" + id + "/return").param("cashRefundConfirmed", "true").header("Authorization", bearer(admin)))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.orderStatus").value("RETURNED"));
+        }
+        mvc.perform(get("/v1/product/admin/inventory/" + product + "/reconcile").header("Authorization", bearer(admin)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.stock").value(3)).andExpect(jsonPath("$.data.consistent").value(true));
+        mvc.perform(get("/v1/product/search").param("term", "Unique workflow product"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.items[0].sku").isNotEmpty());
+    }
+
+    @Test
+    void customerAddressesAreOwnerScopedAndProfilesCanBeUpdated() throws Exception {
+        String customer = token(Role.USER);
+        String other = token(Role.USER);
+        String admin = token(Role.ADMIN);
+        var address = Map.of("label", "Home", "address", "123 Example Street", "phone", "+201111111111");
+        long id = data(mvc.perform(json(post("/v1/user/addresses"), address, customer)).andExpect(status().isCreated())).get("id").longValue();
+        mvc.perform(json(put("/v1/user/addresses/" + id), address, other)).andExpect(status().isNotFound());
+        mvc.perform(get("/v1/user/addresses").header("Authorization", bearer(other)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data").isEmpty());
+        mvc.perform(json(put("/v1/user"), Map.of("username", "Updated profile"), customer))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.username").value("Updated profile"));
+        long customerId = data(mvc.perform(get("/v1/user").header("Authorization", bearer(customer))).andExpect(status().isOk())).get("id").longValue();
+        mvc.perform(put("/v1/admin/customers/" + customerId + "/active").param("active", "false").header("Authorization", bearer(admin)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.active").value(false));
+        mvc.perform(get("/v1/user").header("Authorization", bearer(customer))).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void demoPaymentAndCouponCancellationAreIdempotent() throws Exception {
+        String admin = token(Role.ADMIN);
+        String customer = token(Role.USER);
+        String category = unique("category");
+        createCategory(admin, category);
+        long product = createProduct(admin, category, "Demo product", 3, 10.00);
+        String code = "SAVE" + UUID.randomUUID().toString().substring(0, 8);
+        long coupon = data(mvc.perform(json(post("/v1/admin/coupon"), Map.of("code", code, "discountType", "FIXED", "discountValue", 5,
+                "expiryDate", LocalDate.now().plusDays(7).toString(), "minOrderValue", 0, "maxUsage", 3), admin))
+                .andExpect(status().isCreated())).get("id").longValue();
+        mvc.perform(get("/v1/coupon/validate").param("code", code).param("subtotal", "20.00").header("Authorization", bearer(customer)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(15));
+        mvc.perform(post("/v1/cart").param("productId", "" + product).param("quantity", "2").header("Authorization", bearer(customer)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.totals.EGP").value(20));
+        long id = data(mvc.perform(json(post("/v1/orders/checkout"), Map.of("address", "123 Example Street", "phone1", "+201111111111", "couponCode", code), customer))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.data.totalAmount").value(15))).get("id").longValue();
+        mvc.perform(json(put("/v1/orders/" + id + "/update"), Map.of("couponCode", ""), customer))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.totalAmount").value(20));
+        mvc.perform(json(put("/v1/orders/" + id + "/update"), Map.of("couponCode", code), customer))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.totalAmount").value(15));
+        mvc.perform(post("/v1/payment/test").param("orderId", "" + id).header("Authorization", bearer(customer))).andExpect(status().isOk());
+        for (int attempt = 0; attempt < 2; attempt++) {
+            mvc.perform(post("/v1/payment/test/confirm").param("orderId", "" + id).header("Authorization", bearer(customer)))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("PAID"));
+        }
+        mvc.perform(get("/v1/payment/admin/" + id + "/reconcile").header("Authorization", bearer(admin)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.consistent").value(true));
+        mvc.perform(json(put("/v1/orders/" + id + "/update"), Map.of("address", "Other address"), customer)).andExpect(status().isConflict());
+        CountDownLatch start = new CountDownLatch(1);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var a = pool.submit(() -> { start.await(); return mvc.perform(put("/v1/orders/" + id + "/cancel").header("Authorization", bearer(customer))).andReturn().getResponse().getStatus(); });
+            var b = pool.submit(() -> { start.await(); return mvc.perform(put("/v1/orders/" + id + "/cancel").header("Authorization", bearer(customer))).andReturn().getResponse().getStatus(); });
+            start.countDown();
+            assertThat(a.get(20, TimeUnit.SECONDS)).isEqualTo(204);
+            assertThat(b.get(20, TimeUnit.SECONDS)).isEqualTo(204);
+        }
+        mvc.perform(get("/v1/payment/" + id).header("Authorization", bearer(customer)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("REFUNDED"));
+        mvc.perform(get("/v1/admin/coupon/" + coupon).header("Authorization", bearer(admin)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.usedCount").value(0));
+        mvc.perform(get("/v1/product/admin/inventory/" + product + "/reconcile").header("Authorization", bearer(admin)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.stock").value(3)).andExpect(jsonPath("$.data.consistent").value(true));
+    }
+
+    @Test
+    void failedImageCleanupCanBeRetriedWithoutRestoringDeletedImage() throws Exception {
+        String admin = token(Role.ADMIN);
+        String category = unique("category");
+        createCategory(admin, category);
+        long product = createProduct(admin, category, "Cleanup fixture", 2, 10);
+        Uploader uploader = mock(Uploader.class);
+        when(cloudinary.uploader()).thenReturn(uploader);
+        when(uploader.upload(any(), anyMap())).thenReturn(Map.of("secure_url", "https://example.test/cleanup.png", "public_id", "cleanup-id"));
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB), "png", bytes);
+        MockMultipartFile image = new MockMultipartFile("image", "cleanup.png", "image/png", bytes.toByteArray());
+        String path = "/v1/product/admin/img/" + product;
+        long imageId = data(mvc.perform(multipart(path).file(image).header("Authorization", bearer(admin)))
+                .andExpect(status().isOk())).get("images").get(0).get("id").longValue();
+        when(uploader.destroy(eq("cleanup-id"), anyMap())).thenThrow(new RuntimeException("provider unavailable"));
+        mvc.perform(delete(path + "/" + imageId).header("Authorization", bearer(admin))).andExpect(status().isNoContent());
+        mvc.perform(get("/v1/product/" + product)).andExpect(status().isOk()).andExpect(jsonPath("$.data.images").isEmpty());
+        when(uploader.destroy(eq("cleanup-id"), anyMap())).thenReturn(Map.of("result", "ok"));
+        mvc.perform(post("/v1/product/admin/images/cleanup").header("Authorization", bearer(admin)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data").value(0));
+        verify(uploader, times(2)).destroy(eq("cleanup-id"), anyMap());
+    }
+
     private long createCategory(String admin, String name) throws Exception {
         return data(mvc.perform(json(post("/v1/categories/admin"), Map.of("name", name), admin))
                 .andExpect(status().isCreated()).andExpect(header().exists("Location"))).get("id").longValue();

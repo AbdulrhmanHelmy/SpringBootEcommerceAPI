@@ -6,6 +6,7 @@ import com.helmy.ecommerce.user.User;
 import com.helmy.ecommerce.user.UserService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
 import java.util.ArrayList;
 
 @Service
@@ -20,7 +21,7 @@ public class CartService {
         this.users = users;
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public Cart getOrCreateCart(User user) {
         User locked = users.lockUser(user.getId());
         Cart cart = carts.findByUser(locked);
@@ -33,12 +34,12 @@ public class CartService {
         return cart;
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public CartResponse get() {
         return CartResponse.from(getOrCreateCart(users.getCurrentUser()));
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public CartResponse add(Long productId, int quantity) {
         Cart cart = getOrCreateCart(users.getCurrentUser());
         Product product = products.lockProduct(productId);
@@ -46,28 +47,28 @@ public class CartService {
         return CartResponse.from(carts.saveAndFlush(cart));
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public CartResponse remove(Long productId) {
         Cart cart = getOrCreateCart(users.getCurrentUser());
         cart.removeItem(products.lockProduct(productId));
         return CartResponse.from(carts.saveAndFlush(cart));
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public CartResponse update(Long productId, int quantity) {
         Cart cart = getOrCreateCart(users.getCurrentUser());
         cart.updateQuantity(products.lockProduct(productId), quantity);
         return CartResponse.from(carts.saveAndFlush(cart));
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public Cart deleteAllProducts(User user) {
         Cart cart = getOrCreateCart(user);
         cart.deleteAll();
         return carts.save(cart);
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public CartResponse clear() {
         return CartResponse.from(deleteAllProducts(users.getCurrentUser()));
     }

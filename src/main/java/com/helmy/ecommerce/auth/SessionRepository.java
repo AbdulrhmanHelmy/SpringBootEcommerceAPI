@@ -30,11 +30,11 @@ public interface SessionRepository extends JpaRepository<Session, Long> {
     Optional<Session> findByIdAndUserIdAndFamilyIdIsNotNull(Long id, Long userId);
 
     @Modifying
-    @Query("update Session s set s.revokedAt = :now where s.familyId = :familyId and s.revokedAt is null")
+    @Query("update Session s set s.revokedAt = :now, s.updatedAt = :now where s.familyId = :familyId and s.revokedAt is null")
     void revokeFamily(@Param("familyId") String familyId, @Param("now") LocalDateTime now);
 
     @Modifying
-    @Query("update Session s set s.revokedAt = :now where s.user.id = :userId and s.revokedAt is null")
+    @Query("update Session s set s.revokedAt = :now, s.updatedAt = :now where s.user.id = :userId and s.revokedAt is null")
     void revokeAll(@Param("userId") Long userId, @Param("now") LocalDateTime now);
 
     @Modifying

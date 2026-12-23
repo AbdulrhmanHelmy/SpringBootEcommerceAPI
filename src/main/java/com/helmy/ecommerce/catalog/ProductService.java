@@ -1,18 +1,21 @@
 package com.helmy.ecommerce.catalog;
 
-import com.helmy.ecommerce.common.PageResponse;
 import com.helmy.ecommerce.common.ConflictException;
 import com.helmy.ecommerce.common.Money;
+import com.helmy.ecommerce.common.PageResponse;
+import com.helmy.ecommerce.common.ResourceNotFoundException;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
-import org.springframework.transaction.annotation.Propagation;
-import com.helmy.ecommerce.common.ResourceNotFoundException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+
 import java.util.ArrayList;
+import java.util.Locale;
+import java.util.UUID;
 
 @Service
 public class ProductService {
@@ -20,19 +23,23 @@ public class ProductService {
     private final CategoryRepository categories;
     private final ImageService images;
     private final EntityManager entityManager;
+    private final InventoryMovementRepository movements;
 
-    public ProductService(ProductRepository products, CategoryRepository categories, ImageService images, EntityManager entityManager) {
+    public ProductService(ProductRepository products, CategoryRepository categories, ImageService images, EntityManager entityManager, InventoryMovementRepository movements) {
         this.products = products;
         this.categories = categories;
         this.images = images;
         this.entityManager = entityManager;
+        this.movements = movements;
     }
 
     @Transactional
     public ProductResponse create(ProductRequest request) {
         Product product = new Product();
         apply(product, request);
-        return ProductResponse.from(products.save(product));
+        products.saveAndFlush(product);
+        recordMovement(product, product.getStock(), "INITIAL");
+        return ProductResponse.from(product);
     }
 
     @Transactional
@@ -57,6 +64,7 @@ public class ProductService {
             throw new ConflictException("Stock limit exceeded");
         }
         products.save(product);
+        recordMovement(product, add ? quantity : -quantity, add ? "RESTORE" : "CHECKOUT");
     }
 
     @Transactional
@@ -71,7 +79,11 @@ public class ProductService {
     @Transactional
     public ProductResponse update(Long id, ProductRequest request) {
         Product product = lockProduct(id);
+        int previous = product.getStock();
         apply(product, request);
+        if (previous != product.getStock()) {
+            recordMovement(product, product.getStock() - previous, "ADJUSTMENT");
+        }
         return ProductResponse.from(product);
     }
 
@@ -115,12 +127,60 @@ public class ProductService {
                 .map(ProductResponse::from));
     }
 
+    private void recordMovement(Product product, int delta, String reason) {
+        InventoryMovement movement = new InventoryMovement();
+        movement.setProductId(product.getId());
+        movement.setQuantityDelta(delta);
+        movement.setStockAfter(product.getStock());
+        movement.setReason(reason);
+        movements.save(movement);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<InventoryResponse> movements(Long id, int page, int size) {
+        return PageResponse.from(movements.findByProductId(id, PageRequest.of(page, size, Sort.by("id"))).map(InventoryResponse::from));
+    }
+
+    @Transactional(readOnly = true)
+    public InventoryResponse.Reconciliation reconcile(Long id) {
+        Product product = getProductById(id);
+        long recorded = movements.total(id);
+        return new InventoryResponse.Reconciliation(id, product.getStock(), recorded, recorded == product.getStock());
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<ProductResponse> lowStock(int threshold, int page, int size) {
+        return PageResponse.from(products.findByStockLessThanEqual(threshold, PageRequest.of(page, size, Sort.by("stock", "id"))).map(ProductResponse::from));
+    }
+
+    @Transactional(readOnly = true)
+    public ProductResponse bySlug(String slug) {
+        return ProductResponse.from(products.findBySlug(slug).orElseThrow(() -> new ResourceNotFoundException("Product not found")));
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<ProductResponse> search(String term, Long category, Boolean available, String sort, int page, int size) {
+        Sort ordering = switch (sort) {
+            case "price" -> Sort.by("price", "id");
+            case "price-desc" -> Sort.by(Sort.Direction.DESC, "price").and(Sort.by("id"));
+            case "name" -> Sort.by("name", "id");
+            default -> Sort.by("id");
+        };
+        return PageResponse.from(products.search(term, category, available, PageRequest.of(page, size, ordering)).map(ProductResponse::from));
+    }
+
     private void apply(Product product, ProductRequest request) {
         Category category = categories.findByNameIgnoreCase(request.categoryDto().name());
         if (category == null) {
             throw new ResourceNotFoundException("Category not found");
         }
         product.setName(request.name());
+        if (request.sku() != null || product.getSku() == null) {
+            product.setSku(request.sku() == null ? "SKU-" + UUID.randomUUID() : request.sku().toUpperCase(Locale.ROOT));
+        }
+        if (request.slug() != null || product.getSlug() == null) {
+            product.setSlug(request.slug() == null ? "product-" + UUID.randomUUID() : request.slug());
+        }
         product.setDescription(request.description());
         product.setCurrency(request.currency());
         product.setPrice(Money.amount(request.price()));

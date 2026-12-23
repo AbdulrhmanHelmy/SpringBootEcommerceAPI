@@ -41,10 +41,10 @@ public class SecurityFilterConfiguration {
                         .requestMatchers(HttpMethod.POST, ApiRoutes.aliases(ApiRoutes.PUBLIC_AUTH.toArray(String[]::new))).permitAll()
                         .requestMatchers(HttpMethod.POST, ApiRoutes.aliases("/auth/logout")).hasAnyRole("USER", "ADMIN")
                         .requestMatchers(ApiRoutes.aliases("/admin/**", "/categories/admin", "/categories/admin/**",
-                                "/product/admin", "/product/admin/**", "/orders/all")).hasRole("ADMIN")
+                                "/product/admin", "/product/admin/**", "/orders/all", "/orders/admin/**", "/payment/admin/**")).hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, ApiRoutes.aliases("/categories", "/categories/**",
                                 "/product", "/product/**")).permitAll()
-                        .requestMatchers(ApiRoutes.aliases("/cart", "/cart/**", "/favourite", "/favourite/**", "/orders/**",
+                        .requestMatchers(ApiRoutes.aliases("/cart", "/cart/**", "/favourite", "/favourite/**", "/orders", "/orders/**", "/coupon/**",
                                 "/payment/**", "/user", "/user/**")).hasAnyRole("USER", "ADMIN")
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs", "/v3/api-docs/**").permitAll()
                         .anyRequest().denyAll())

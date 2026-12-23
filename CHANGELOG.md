@@ -2,6 +2,14 @@
 
 ## Unreleased — 2.0 development
 
+### Phase 4 — Core commerce workflows
+
+- Added unique SKU and slug identifiers, catalog search/filter/sort, and stock movement tracking and reconciliation.
+- Added server-calculated cart totals, replay-safe checkout, customer order history, shipping and tracking, administrator fulfillment and returns.
+- Added coupon eligibility quotes and removal, explicit demonstration and cash-on-delivery confirmation, refund and reconciliation rules.
+- Added customer profile and shipping address operations, administrator customer controls and queued image cleanup with retry and rollback compensation.
+- Added Flyway V3 and real-MySQL workflow regression scenarios.
+
 ### Phase 3 — Database integrity
 
 - Added Flyway migrations, legacy credential removal, schema validation, uniqueness, check constraints and indexes.

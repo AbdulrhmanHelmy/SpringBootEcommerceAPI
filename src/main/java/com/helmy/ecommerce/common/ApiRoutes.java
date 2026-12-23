@@ -25,7 +25,7 @@ public final class ApiRoutes {
 
     public static boolean isAdmin(String path) {
         String route = canonical(path);
-        return route.startsWith("/admin/") || route.equals("/orders/all")
+        return route.startsWith("/admin/") || route.equals("/orders/all") || route.startsWith("/orders/admin/") || route.startsWith("/payment/admin/")
                 || route.equals("/product/admin") || route.startsWith("/product/admin/")
                 || route.equals("/categories/admin") || route.startsWith("/categories/admin/");
     }
