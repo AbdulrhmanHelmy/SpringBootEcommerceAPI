@@ -1,0 +1,18 @@
+# Implementation status
+
+Branch: codex/backend-v2. Original commit: 276d97b. Existing payment working-tree changes have been preserved. The verified Phase 1–2 foundation was published at commit 4634af8f. The source is updated through Phase 4. No deployment has been performed. Prior auth/payment work was carried forward through the domain refactor.
+
+| Task | Priority | Status | Verification evidence and remaining limitations |
+|---|---|---|---|
+| P0-AUDIT | P0 | Delivered | Source and dependency inventory, baseline build and prioritized register; original live database remained outside audit scope |
+| P1-SECURITY | P0 | Verified and published | 18 tests passed, seven real-MySQL integration tests; packaging and OSV verification complete. Existing schema migration, real SMTP/deployment validation and framework support lifecycle remain recorded prerequisites. |
+| P2-API | P1 | Verified and published | Domain modules, typed versioned contracts, security/image validation, bounded pages, architecture rules and maintained Spring Boot 4.1.4. 29 tests passed (12 real-MySQL, four architecture); 153 OSV coordinates with zero matches, executable JAR excludes local config. Existing database migration remains pending. |
+| P3-DATABASE | P0 | Verified and published | Flyway clean and fixture-legacy migration, decimal precision, constraints, indexes, audit/versioning and transaction locks verified. 37 tests passed including 20 real-MySQL tests; four equivalent container tests skipped because Docker is unavailable. Original database migration requires operator approval. |
+| P4-DOMAINS | P0 | Verified and merged | Commerce workflows, concurrent checkout and cancellation, COD/demo payments, returns, inventory, catalog, image cleanup, customer profile and address operations. 41 tests passed, 24 used real MySQL, four Docker tests skipped; 171 OSV coordinates with zero matches. Provider sandbox and signed webhooks require external account configuration. |
+| P5-ADVANCED | P2 | Awaiting approval | Notifications, audit and analytics background processing |
+| P6-TESTING | P1 | Pending | Security tests established in phase 1; expand critical business and coverage tests |
+| P7-OPERATIONS | P1 | Pending | Docker currently unavailable; reproducible deployment and external provider checks remain |
+| P8-INTEGRATION | P2 | Pending | Frontend implementation separately gated |
+| P9-RELEASE | P2 | Pending | Depends on all prior acceptance criteria |
+
+Dependencies and acceptance criteria are in ROADMAP.md and issue-specific criteria and verification updates are in ISSUE_REGISTER.md. See docs/project/PHASE_4_REPORT.md and docs/testing/PHASE_4_TEST_REPORT.md for current results; Phase 1 reports retain historical evidence.
