@@ -22,6 +22,7 @@ services:
       mysql:
         condition: service_healthy
     environment:
+      PORT: 8080
       SPRING_PROFILES_ACTIVE: dev
       ECOMMERCE_DB_URL: jdbc:mysql://mysql:3306/ecommerce_dev
       ECOMMERCE_DB_USERNAME: ${ECOMMERCE_DB_USERNAME:?Set ECOMMERCE_DB_USERNAME}

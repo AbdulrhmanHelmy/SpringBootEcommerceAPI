@@ -16,3 +16,8 @@ Branch: codex/backend-v2. Original commit: 276d97b. Existing payment working-tre
 | P9-RELEASE | P2 | Verified in CI | REL-01 depends on FE-01. JAR, MySQL restore, [Compose journey and API comparison](https://github.com/AbdulrhmanHelmy/SpringBootEcommerceAPI/actions/runs/51594700347) passed. Main packages the verified image as described in docs/project/RELEASE.md. |
 
 Dependencies and acceptance criteria are in ROADMAP.md and issue-specific criteria and verification updates are in ISSUE_REGISTER.md. See docs/project/PHASE_6_REPORT.md, docs/testing/PHASE_6_TEST_REPORT.md and docs/project/PHASE_7_REPORT.md for verification results; Phase 1 reports retain historical evidence.
+
+### OPS-01-E (P0, depends on OPS-01)
+
+Container configuration and local port override reviewed against the operations guide. Java 21 accepts the JVM flags. Acceptance requires image secret inspection, disposable MySQL startup, public probes on 3000 and measured memory below 256 MiB under load. Open pending Docker and provider verification.
+Offline Maven test passed with 107 successful tests and 37 skipped. Docker CLI unavailable.
