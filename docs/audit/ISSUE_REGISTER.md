@@ -154,4 +154,4 @@ The existing database is untouched. Core domain invariants, provider compensatio
 
 | ID | Priority | Dependencies | Acceptance and evidence | Limitations |
 |---|---|---|---|---|
-| REL-01 | P2 | FE-01 | Release notes, diagrams, demo, case study and measured results in docs/project/RELEASE.md. Require passing main tests, OSV, Compose deployment, route comparison and image archive before release acceptance. | Disposable deployment only. External providers excluded. |
+| REL-01 | P2 | FE-01 | Release notes, diagrams, demo, case study and measured results in docs/project/RELEASE.md. [Verified candidate f69ac15](https://github.com/AbdulrhmanHelmy/SpringBootEcommerceAPI/actions/runs/51594700347) passed Maven, OSV, non-root image inspection, Compose startup, smoke and route comparison. Each main push gates its image archive on the same checks. | Disposable deployment only. External providers excluded. |
