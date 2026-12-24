@@ -11,7 +11,7 @@ public final class Money {
 
     public static BigDecimal amount(BigDecimal value) {
         BigDecimal rounded = value.setScale(2, RoundingMode.HALF_UP);
-        if (rounded.signum() < 0 || rounded.precision() > 19) {
+        if (value.signum() < 0 || rounded.precision() > 19) {
             throw new ConflictException("Monetary amount is outside supported range");
         }
         return rounded;

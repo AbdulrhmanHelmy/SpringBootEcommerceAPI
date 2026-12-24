@@ -102,3 +102,17 @@ The test payment records TEST as the selected method and returns its actual stat
 | PUT | /v1/admin/customers/{id}/active | Admin | active boolean; revoke existing sessions |
 
 Product create/update accepts optional `sku` and `slug`. Omitted creation identifiers are generated; omission on update preserves existing values. Cart responses include lineTotal and totals by currency. Checkout accepts an optional `Idempotency-Key` header (1–128 letters, digits, dots, underscores and hyphens); same-user replay of an identical request returns the existing order. Reusing a key with another payload returns 409. To clear a coupon from a new unpaid order, send an empty couponCode in the update request. Statuses and constraints follow the [order lifecycle](../architecture/ORDER_LIFECYCLE.md) and [payment lifecycle](../architecture/PAYMENT_LIFECYCLE.md).
+
+## Phase 5 notifications, audit and reports
+
+| Method | Relative path | Access | Behavior |
+|---|---|---|---|
+| GET | /v1/notifications | Customer | Paginated owner-scoped inbox |
+| GET | /v1/notifications/unread-count | Customer | Count unread notifications |
+| PUT | /v1/notifications/{id}/read | Owner | Mark as read, idempotent, 204 |
+| GET | /v1/admin/notifications | Admin | Outbox list, optional status PENDING/PROCESSING/DELIVERED/DEAD |
+| POST | /v1/admin/notifications/{id}/retry | Admin | Queue a dead-letter event again |
+| GET | /v1/admin/audit | Admin | Paginated audit entries, optional resourceType and resourceId supplied together |
+| GET | /v1/admin/reports/commerce | Admin | from/to UTC dates (inclusive/exclusive), limit 1–50, maximum interval 366 days |
+
+Notifications are generated asynchronously after order/payment transactions commit. Inbox records include event type, message, related order identifier, creation and read timestamps. Payment responses also expose settledAt and refundedAt when present. Report payment amounts are grouped by date, currency and payment method; simulated settlements and recorded COD receipts remain distinct. See [notification delivery](../architecture/NOTIFICATION_DELIVERY.md) and [reporting and audit](../architecture/REPORTING_AND_AUDIT.md).

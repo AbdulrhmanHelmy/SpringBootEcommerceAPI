@@ -1,6 +1,6 @@
 # Ecommerce API
 
-Java 21 and Spring Boot 4.1.4 ecommerce backend being developed into version 2.0. The original project includes catalog, account registration, cart, favourites, coupons, checkout and demonstration payment operations. Phases 1–4 implement authentication, domain-oriented modules, a typed versioned API, database migrations and core commerce workflows. The [earlier EcommerceSpringBoot project](https://github.com/AbdulrhmanHelmy/EcommerceSpringBoot) is the initial portfolio implementation.
+Ecommerce API 2.0 is a Java 21 and Spring Boot 4.1.4 backend with MySQL, transactional checkout, inventory tracking, returns and administrator reports. See the [release and Docker image guide](docs/project/RELEASE.md), [integration guide](docs/api/INTEGRATION.md) and [OpenAPI contract](docs/api/openapi.json). The [earlier EcommerceSpringBoot project](https://github.com/AbdulrhmanHelmy/EcommerceSpringBoot) is the initial portfolio implementation.
 
 ## Architecture
 
@@ -18,6 +18,10 @@ flowchart LR
 
 Controllers map HTTP requests to validated DTOs and service operations. Domain services enforce transactional rules, and Flyway owns the MySQL schema. The generated OpenAPI documentation is available at `/api/swagger-ui/index.html` when running locally with the example context path.
 
+## Backend operations
+
+See the [operations guide](docs/deployment/OPERATIONS_GUIDE.md) for Compose setup, native runtime, health probes, admin metrics, scenario scripts and isolated recovery. [Operations evidence](docs/project/PHASE_7_REPORT.md) records results.
+
 ## Development configuration
 
 The development branch is codex/backend-v2. Use the Maven wrapper with Java 21.
@@ -32,7 +36,7 @@ Build the backend and run the default tests:
 ./mvnw.cmd -B clean verify
 ```
 
-The real-MySQL security suite is enabled by the dedicated test database environment variables described in [Phase 4 test report](docs/testing/PHASE_4_TEST_REPORT.md).
+The real-MySQL security suite is enabled by the dedicated test database environment variables described in [Phase 6 test report](docs/testing/PHASE_6_TEST_REPORT.md).
 
 ## Documentation
 
@@ -41,6 +45,13 @@ The real-MySQL security suite is enabled by the dedicated test database environm
 - [Database migration](docs/deployment/DATABASE_MIGRATION.md)
 - [Version 1 API reference](docs/api/API_REFERENCE.md)
 - [API error contract](docs/api/ERROR_CONTRACT.md)
+- [Phase 7 operations evidence](docs/project/PHASE_7_REPORT.md)
+- [Phase 6 completion report](docs/project/PHASE_6_REPORT.md)
+- [Phase 6 tests and coverage](docs/testing/PHASE_6_TEST_REPORT.md)
+- [Phase 5 completion report](docs/project/PHASE_5_REPORT.md)
+- [Phase 5 tests](docs/testing/PHASE_5_TEST_REPORT.md)
+- [Notification delivery](docs/architecture/NOTIFICATION_DELIVERY.md)
+- [Reporting and audit](docs/architecture/REPORTING_AND_AUDIT.md)
 - [Phase 4 completion report](docs/project/PHASE_4_REPORT.md)
 - [Phase 4 tests](docs/testing/PHASE_4_TEST_REPORT.md)
 - [Order lifecycle](docs/architecture/ORDER_LIFECYCLE.md)

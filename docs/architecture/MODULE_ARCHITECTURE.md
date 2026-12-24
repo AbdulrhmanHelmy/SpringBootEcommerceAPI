@@ -11,9 +11,12 @@ The application remains a single Spring Boot deployment backed by MySQL. Phase 2
 | wishlist | Favourite-list persistence and authenticated wishlist operations |
 | promotion | Coupon administration and eligibility calculation |
 | order | Order and line items, checkout, ownership, admin order listing and existing lifecycle |
-| payment | Payment entity, repository and test-method recording |
+| payment | Payment entity, demonstration and COD lifecycle, reconciliation |
+| notification | Transactional event outbox, retry and dead-letter processing, customer inbox |
+| audit | Transactional audit entries and administrative access |
+| reporting | Read-only administrative sales and order reports |
 | common | Response envelopes, paging, typed errors, correlation, request logging and versioned route conventions |
-| configuration | CORS and OpenAPI configuration |
+| configuration | CORS, OpenAPI and scheduled background job configuration |
 
 ```mermaid
 flowchart LR

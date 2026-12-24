@@ -222,7 +222,7 @@ class AuthenticationIntegrationTest {
             TokenPair successor = leftResult != null ? leftResult : rightResult;
             assertThatThrownBy(() -> sessions.refresh(successor.refreshToken()))
                     .isInstanceOf(BadCredentialsException.class);
-            Long sessionId = Long.valueOf(jwt.parse(successor.accessToken()).getId());
+            Long sessionId = Long.valueOf(jwt.parse(successor.accessToken()).getJWTID());
             assertThatThrownBy(() -> sessions.authenticate(user.getId(), sessionId))
                     .isInstanceOf(BadCredentialsException.class);
         }
@@ -279,7 +279,7 @@ class AuthenticationIntegrationTest {
     void expiredSessionCannotAuthenticateOrRefreshAndCanBeCleaned() {
         User user = createVerifiedUser(Role.USER);
         TokenPair pair = sessions.create(user.getId(), user.getPassword());
-        Long sessionId = Long.valueOf(jwt.parse(pair.accessToken()).getId());
+        Long sessionId = Long.valueOf(jwt.parse(pair.accessToken()).getJWTID());
         var session = sessionRepository.findById(sessionId).orElseThrow();
         session.setStartTime(LocalDateTime.now(ZoneOffset.UTC).minusMinutes(10));
         session.setEndTime(LocalDateTime.now(ZoneOffset.UTC).minusSeconds(1));

@@ -1,5 +1,6 @@
 package com.helmy.ecommerce.catalog;
 
+import com.helmy.ecommerce.audit.AuditService;
 import com.helmy.ecommerce.common.PageResponse;
 import com.helmy.ecommerce.common.ConflictException;
 import com.helmy.ecommerce.common.ResourceNotFoundException;
@@ -12,10 +13,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class CategoryService {
     private final CategoryRepository categories;
     private final ProductRepository products;
+    private final AuditService audit;
 
-    public CategoryService(CategoryRepository categories, ProductRepository products) {
+    public CategoryService(CategoryRepository categories, ProductRepository products, AuditService audit) {
         this.categories = categories;
         this.products = products;
+        this.audit = audit;
     }
 
     @Transactional
@@ -23,7 +26,9 @@ public class CategoryService {
         Category category = new Category();
         category.setName(request.name());
         category.setDescription(request.description());
-        return CategoryResponse.from(categories.save(category));
+        categories.save(category);
+        audit.record("CATEGORY_CREATED", "CATEGORY", category.getId());
+        return CategoryResponse.from(category);
     }
 
     @Transactional
@@ -31,6 +36,7 @@ public class CategoryService {
         Category category = findEntity(id);
         category.setName(request.name());
         category.setDescription(request.description());
+        audit.record("CATEGORY_UPDATED", "CATEGORY", id);
         return CategoryResponse.from(category);
     }
 
@@ -41,6 +47,7 @@ public class CategoryService {
             throw new ConflictException("Category contains products");
         }
         categories.delete(category);
+        audit.record("CATEGORY_DELETED", "CATEGORY", id);
     }
 
     @Transactional(readOnly = true)

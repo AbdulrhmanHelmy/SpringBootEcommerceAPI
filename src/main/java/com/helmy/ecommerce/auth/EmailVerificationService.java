@@ -1,6 +1,7 @@
 package com.helmy.ecommerce.auth;
 
 import com.helmy.ecommerce.auth.EmailVerificationToken.Purpose;
+import com.helmy.ecommerce.audit.AuditService;
 import com.helmy.ecommerce.user.User;
 import com.helmy.ecommerce.user.UserRepository;
 import jakarta.persistence.EntityManager;
@@ -21,16 +22,18 @@ public class EmailVerificationService {
     private final PasswordEncoder encoder;
     private final ApplicationEventPublisher events;
     private final EntityManager entityManager;
+    private final AuditService audit;
 
     public EmailVerificationService(EmailVerificationTokenRepository tokens, UserRepository users,
                                     SessionRepository sessions, PasswordEncoder encoder,
-                                    ApplicationEventPublisher events, EntityManager entityManager) {
+                                    ApplicationEventPublisher events, EntityManager entityManager, AuditService audit) {
         this.tokens = tokens;
         this.users = users;
         this.sessions = sessions;
         this.encoder = encoder;
         this.events = events;
         this.entityManager = entityManager;
+        this.audit = audit;
     }
 
     @Transactional
@@ -56,6 +59,7 @@ public class EmailVerificationService {
     public void verifyToken(String token) {
         EmailVerificationToken challenge = consume(token, Purpose.VERIFY_EMAIL);
         challenge.getUser().setIsVerified(true);
+        audit.record("EMAIL_VERIFIED", "USER", challenge.getUser().getId());
         tokens.delete(challenge);
     }
 
@@ -66,6 +70,7 @@ public class EmailVerificationService {
         User user = challenge.getUser();
         user.setPassword(encoder.encode(newPassword));
         sessions.revokeAll(user.getId(), now());
+        audit.record("PASSWORD_RESET", "USER", user.getId());
         tokens.delete(challenge);
     }
 

@@ -1,0 +1,11 @@
+# ADR-006: Durable notifications and infrastructure selection
+
+Status: accepted.
+
+The modular monolith has a single transactional MySQL database. Orders, payment state and customer notifications require a consistent commit boundary. A direct asynchronous listener can lose events when a process stops after committing an order. A message broker would provide independent delivery but also introduces deployment, connection, acknowledgement and dual-write recovery requirements.
+
+Use a transactional MySQL outbox for customer order and payment notifications. The domain transaction persists an event with a unique order and event-type key and an audit entry. A scheduled worker leases due events using row locking with SKIP LOCKED. The customer inbox and delivered state commit together. A unique outbox foreign key prevents duplicate inbox entries. Expired leases are recoverable; claim tokens fence stale workers. Failed attempts back off exponentially and dead-letter after five attempts. Administrators can retry dead events. The batch is bounded to fifty events per run. The notification domain needs no broker connection or credentials.
+
+The existing catalog integration test retrieves ten paged products in at most six SQL statements. Queries are bounded and the catalog is indexed. No production cache hit-rate or latency target has established a need for Redis. Keep MySQL as the source of truth while the current read performance is measured. If caching is justified later, cache only public DTOs by their complete query and page keys, expire entries after a short TTL, invalidate product/category lists and product detail entries after committed catalog or stock updates, and exclude carts, order snapshots, authentication and inventory allocation. Redis cache invalidation and real broker integration would require their own failure and concurrency evidence.
+
+The current delivery consumer is the durable in-app customer notification inbox. Account verification and password recovery still use the existing bounded asynchronous email mechanism with new token requests as recovery. The outbox carries order identifiers and event types without persisting raw verification credentials. External email or broker delivery would have at-least-once semantics and need an independent delivery key and provider reconciliation strategy.

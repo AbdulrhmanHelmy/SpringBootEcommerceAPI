@@ -33,6 +33,8 @@ public class Payment extends AuditedEntity {
 
     @Column(nullable = false)
     private LocalDateTime date;
+    private LocalDateTime settledAt;
+    private LocalDateTime refundedAt;
     @Enumerated(EnumType.STRING)
     private PaymentMethod method;
 

@@ -124,3 +124,34 @@ The existing database is untouched. Core domain invariants, provider compensatio
 | PAY-01–02 | Verified for configured methods | TEST and COD state transitions, idempotent local confirmation/refund and reconciliation. External provider sandbox and webhook verification require provider setup. |
 | CAT-01–02 | Verified locally | SKU and slug, catalog search/filter/sort, paginated reads, protected history and image cleanup retry and compensation. Independent SKUs represent separately stocked products. |
 | USER-01 | Verified locally | Profile, owner-scoped addresses, customer history and administrator management with session revocation. |
+
+## Phase 5 verification update
+
+| ID | Status | Verification and limitations |
+|---|---|---|
+| ADV-01 | Verified locally | V4 transactional outbox, customer inbox, leased worker, retry/dead-letter recovery, periodic cleanup, transaction-bound audit entries and bounded administrator reports. Real MySQL tests exercise rollback, concurrency, recovery, ownership and reporting. |
+| ADV-02 | Evaluated; infrastructure deferred | ADR-006 documents the measured catalog query bound, cache invalidation strategy if later needed, and database outbox rationale. Redis and RabbitMQ require evidence of performance or delivery needs beyond the current architecture. |
+
+## Phase 6 verification update
+
+| ID | Status | Evidence and remaining limitations |
+|---|---|---|
+| TEST-01 | Verified | 141 discovered tests: 137 passed, 0 failures, 0 errors, 4 Docker-only cases skipped; equivalent MySQL cases passed locally. JaCoCo across all 144 application classes: 95.70% lines, 95.68% instructions, 85.54% branches, 94.40% methods. Coverage profile checks 80% line, instruction and branch coverage. The complete suite, database constraints, concurrent operations, failure recovery and four regression fixes are documented in PHASE_6_TEST_REPORT.md. |
+
+## Operations verification
+
+| Task | Priority | Dependencies | Acceptance and evidence | Limitations |
+|---|---|---|---|---|
+| OPS-01 | P1 | DB-01, TEST-01 | Reproducible environment, CI, health, metrics, scans, load testing and backup recovery. Maven verification, JAR journey, load and fresh restore passed. See PHASE_7_REPORT.md. | Verified on [GitHub Actions](https://github.com/AbdulrhmanHelmy/SpringBootEcommerceAPI/actions/runs/51592778377) after replacing JJWT. Local Docker unavailable. Load figures cover loopback only. |
+
+### Phase 8 verification
+
+| ID | Priority | Dependencies | Acceptance and evidence | Limitations |
+|---|---|---|---|---|
+| FE-01 | P2 | P1–P7 | Verified 66 canonical paths plus 66 aliases from the running JAR. Seed repeatability, login, refresh, admin processing, customer history, refund and inventory reconciliation passed on MySQL. See docs/api/INTEGRATION.md. | Cloudinary and SMTP use fixtures. |
+
+### Phase 9 verification
+
+| ID | Priority | Dependencies | Acceptance and evidence | Limitations |
+|---|---|---|---|---|
+| REL-01 | P2 | FE-01 | Release notes, diagrams, demo, case study and measured results in docs/project/RELEASE.md. [Verified candidate f69ac15](https://github.com/AbdulrhmanHelmy/SpringBootEcommerceAPI/actions/runs/51594700347) passed Maven, OSV, non-root image inspection, Compose startup, smoke and route comparison. Each main push gates its image archive on the same checks. | Disposable deployment only. External providers excluded. |

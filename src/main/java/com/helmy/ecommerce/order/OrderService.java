@@ -1,5 +1,8 @@
 package com.helmy.ecommerce.order;
 
+import com.helmy.ecommerce.audit.AuditService;
+import com.helmy.ecommerce.notification.NotificationOutboxService;
+import com.helmy.ecommerce.notification.NotificationType;
 import com.helmy.ecommerce.cart.Cart;
 import com.helmy.ecommerce.cart.CartItem;
 import com.helmy.ecommerce.cart.CartService;
@@ -46,15 +49,20 @@ public class OrderService {
     private final UserService users;
     private final ProductService products;
     private final EntityManager entityManager;
+    private final NotificationOutboxService notifications;
+    private final AuditService audit;
 
     public OrderService(OrderRepository orders, CartService carts, CouponService coupons,
-                        UserService users, ProductService products, EntityManager entityManager) {
+                        UserService users, ProductService products, EntityManager entityManager,
+                        NotificationOutboxService notifications, AuditService audit) {
         this.orders = orders;
         this.carts = carts;
         this.coupons = coupons;
         this.users = users;
         this.products = products;
         this.entityManager = entityManager;
+        this.notifications = notifications;
+        this.audit = audit;
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -116,7 +124,9 @@ public class OrderService {
         payment.setAmount(order.getTotalAmount());
         order.setPayment(payment);
         carts.deleteAllProducts(user);
-        return OrderResponse.from(orders.saveAndFlush(order));
+        orders.saveAndFlush(order);
+        notifications.publish(user.getId(), order.getId(), NotificationType.ORDER_CREATED);
+        return OrderResponse.from(order);
     }
 
     @Transactional(readOnly = true)
@@ -173,7 +183,7 @@ public class OrderService {
         }
         Payment payment = order.getPayment();
         if (payment == null || (payment.getStatus() != PaymentStatus.PAID
-                && payment.getMethod() != PaymentMethod.CASH_ON_DELIVERY)) {
+                && !(payment.getMethod() == PaymentMethod.CASH_ON_DELIVERY && payment.getStatus() == PaymentStatus.PENDING))) {
             throw new ConflictException("Payment is not ready for fulfillment");
         }
         if (request.status() == OrderStatus.SHIPPED) {
@@ -186,6 +196,7 @@ public class OrderService {
             throw new ConflictException("Payment must be collected before delivery");
         }
         order.setOrderStatus(request.status());
+        notifications.publish(order.getUser().getId(), id, NotificationType.valueOf("ORDER_" + request.status().name()));
         return OrderResponse.from(order);
     }
 
@@ -212,11 +223,14 @@ public class OrderService {
         }
         if (order.getPayment() != null && order.getPayment().getStatus() == PaymentStatus.PAID) {
             order.getPayment().setStatus(PaymentStatus.REFUNDED);
+            order.getPayment().setRefundedAt(LocalDateTime.now(ZoneOffset.UTC));
+            notifications.publish(order.getUser().getId(), id, NotificationType.PAYMENT_REFUNDED);
         }
         if (order.getPayment() != null && order.getPayment().getStatus() == PaymentStatus.PENDING) {
             order.getPayment().setStatus(PaymentStatus.FAILED);
         }
         order.setOrderStatus(OrderStatus.CANCELED);
+        notifications.publish(order.getUser().getId(), id, NotificationType.ORDER_CANCELED);
     }
 
     @PreAuthorize("hasRole('ADMIN')")
@@ -237,7 +251,10 @@ public class OrderService {
             products.updateStock(product, item.getQuantity(), true);
         }
         order.getPayment().setStatus(PaymentStatus.REFUNDED);
+        order.getPayment().setRefundedAt(LocalDateTime.now(ZoneOffset.UTC));
         order.setOrderStatus(OrderStatus.RETURNED);
+        notifications.publish(order.getUser().getId(), id, NotificationType.PAYMENT_REFUNDED);
+        notifications.publish(order.getUser().getId(), id, NotificationType.ORDER_RETURNED);
         return OrderResponse.from(order);
     }
 
@@ -248,6 +265,7 @@ public class OrderService {
             throw new ConflictException("Historical orders cannot be deleted");
         }
         orders.delete(order);
+        audit.record("ORDER_DELETED", "ORDER", id);
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -288,6 +306,7 @@ public class OrderService {
             }
             order.getPayment().setAmount(order.getTotalAmount());
         }
+        audit.record("ORDER_UPDATED", "ORDER", id);
         return OrderResponse.from(order);
     }
 

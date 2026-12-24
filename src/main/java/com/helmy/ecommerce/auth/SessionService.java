@@ -1,5 +1,6 @@
 package com.helmy.ecommerce.auth;
 
+import com.helmy.ecommerce.audit.AuditService;
 import com.helmy.ecommerce.user.Role;
 import com.helmy.ecommerce.user.User;
 import com.helmy.ecommerce.user.UserProfile;
@@ -24,8 +25,9 @@ public class SessionService {
     private final JwtService jwt;
     private final EntityManager entityManager;
     private final long refreshDays;
+    private final AuditService audit;
 
-    public SessionService(SessionRepository sessions, UserRepository users, JwtService jwt, EntityManager entityManager,
+    public SessionService(SessionRepository sessions, UserRepository users, JwtService jwt, EntityManager entityManager, AuditService audit,
                           @Value("${ecommerce.security.refresh-days:7}") long refreshDays) {
         if (refreshDays < 1 || refreshDays > 30) {
             throw new IllegalArgumentException("Invalid refresh lifetime");
@@ -35,6 +37,7 @@ public class SessionService {
         this.jwt = jwt;
         this.entityManager = entityManager;
         this.refreshDays = refreshDays;
+        this.audit = audit;
     }
 
     @Transactional
@@ -45,6 +48,7 @@ public class SessionService {
             throw invalidSession();
         }
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
+        audit.record("SESSION_CREATED", "USER", userId);
         return issue(lockedUser, UUID.randomUUID().toString(), now, now.plusDays(refreshDays));
     }
 
@@ -58,6 +62,7 @@ public class SessionService {
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
         if (previous.getRevokedAt() != null) {
             sessions.revokeFamily(previous.getFamilyId(), now);
+            audit.record("SESSION_REPLAY_REVOKED", "USER", userId);
             throw invalidSession();
         }
         if (!previous.getEndTime().isAfter(now) || !user.isEnabled()
@@ -95,6 +100,7 @@ public class SessionService {
         }
         user.setIsActive(active);
         sessions.revokeAll(id, LocalDateTime.now(ZoneOffset.UTC));
+        audit.record(active ? "CUSTOMER_ENABLED" : "CUSTOMER_DISABLED", "USER", id);
         return UserProfile.from(user);
     }
 

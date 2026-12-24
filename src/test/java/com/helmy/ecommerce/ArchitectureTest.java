@@ -30,13 +30,13 @@ class ArchitectureTest {
     void sharedCodeDoesNotDependOnBusinessModules() {
         noClasses().that().resideInAPackage("..common..").should()
                 .dependOnClassesThat().resideInAnyPackage("..auth..", "..user..", "..catalog..", "..cart..",
-                        "..wishlist..", "..order..", "..payment..", "..promotion..").check(CLASSES);
+                        "..wishlist..", "..order..", "..payment..", "..promotion..", "..audit..", "..notification..", "..reporting..").check(CLASSES);
     }
 
     @Test
     void domainModulesDoNotDependOnAuthenticationInternals() {
         noClasses().that().resideInAnyPackage("..user..", "..catalog..", "..cart..", "..wishlist..", "..order..",
-                        "..payment..", "..promotion..").should()
+                        "..payment..", "..promotion..", "..audit..", "..notification..", "..reporting..").should()
                 .dependOnClassesThat().resideInAPackage("..auth..").check(CLASSES);
     }
 

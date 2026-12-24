@@ -1,8 +1,6 @@
 package com.helmy.ecommerce.auth;
 
 import com.helmy.ecommerce.user.User;
-import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import com.helmy.ecommerce.common.ApiRoutes;
 import jakarta.servlet.ServletException;
@@ -43,13 +41,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (header != null && header.regionMatches(true, 0, "Bearer ", 0, 7)
                 && SecurityContextHolder.getContext().getAuthentication() == null) {
             try {
-                Claims claims = jwt.parse(header.substring(7));
-                Long sessionId = Long.valueOf(claims.getId());
+                var claims = jwt.parse(header.substring(7));
+                Long sessionId = Long.valueOf(claims.getJWTID());
                 User user = sessions.authenticate(Long.valueOf(claims.getSubject()), sessionId);
                 var authentication = new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities());
                 authentication.setDetails(sessionId);
                 SecurityContextHolder.getContext().setAuthentication(authentication);
-            } catch (JwtException | IllegalArgumentException | AuthenticationException exception) {
+            } catch (IllegalArgumentException | AuthenticationException exception) {
                 SecurityContextHolder.clearContext();
                 responses.write(response, HttpServletResponse.SC_UNAUTHORIZED, "Invalid authentication credentials");
                 return;

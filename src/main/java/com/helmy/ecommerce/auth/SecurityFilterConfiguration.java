@@ -45,7 +45,9 @@ public class SecurityFilterConfiguration {
                         .requestMatchers(HttpMethod.GET, ApiRoutes.aliases("/categories", "/categories/**",
                                 "/product", "/product/**")).permitAll()
                         .requestMatchers(ApiRoutes.aliases("/cart", "/cart/**", "/favourite", "/favourite/**", "/orders", "/orders/**", "/coupon/**",
-                                "/payment/**", "/user", "/user/**")).hasAnyRole("USER", "ADMIN")
+                                "/payment/**", "/user", "/user/**", "/notifications", "/notifications/**")).hasAnyRole("USER", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/actuator/metrics", "/actuator/metrics/**").hasRole("ADMIN")
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs", "/v3/api-docs/**").permitAll()
                         .anyRequest().denyAll())
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
