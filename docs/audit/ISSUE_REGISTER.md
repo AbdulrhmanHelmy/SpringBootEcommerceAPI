@@ -149,3 +149,9 @@ The existing database is untouched. Core domain invariants, provider compensatio
 | ID | Priority | Dependencies | Acceptance and evidence | Limitations |
 |---|---|---|---|---|
 | FE-01 | P2 | P1–P7 | Verified 66 canonical paths plus 66 aliases from the running JAR. Seed repeatability, login, refresh, admin processing, customer history, refund and inventory reconciliation passed on MySQL. See docs/api/INTEGRATION.md. | Cloudinary and SMTP use fixtures. |
+
+### Phase 9 verification
+
+| ID | Priority | Dependencies | Acceptance and evidence | Limitations |
+|---|---|---|---|---|
+| REL-01 | P2 | FE-01 | Release notes, diagrams, demo, case study and measured results in docs/project/RELEASE.md. Require passing main tests, OSV, Compose deployment, route comparison and image archive before release acceptance. | Disposable deployment only. External providers excluded. |

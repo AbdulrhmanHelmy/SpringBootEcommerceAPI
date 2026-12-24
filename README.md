@@ -1,6 +1,6 @@
 # Ecommerce API
 
-Java 21 and Spring Boot 4.1.4 ecommerce backend being developed into version 2.0. The original project includes catalog, account registration, cart, favourites, coupons, checkout and demonstration payment operations. Phases 1–7 implement authentication, domain-oriented modules, a typed versioned API, database migrations, core commerce workflows, reliable notifications, audit, business reporting verification and reproducible backend operations. The [earlier EcommerceSpringBoot project](https://github.com/AbdulrhmanHelmy/EcommerceSpringBoot) is the initial portfolio implementation.
+Ecommerce API 2.0 is a Java 21 and Spring Boot 4.1.4 backend with MySQL, transactional checkout, inventory tracking, returns and administrator reports. See the [release and Docker image guide](docs/project/RELEASE.md), [integration guide](docs/api/INTEGRATION.md) and [OpenAPI contract](docs/api/openapi.json). The [earlier EcommerceSpringBoot project](https://github.com/AbdulrhmanHelmy/EcommerceSpringBoot) is the initial portfolio implementation.
 
 ## Architecture
 

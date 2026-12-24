@@ -1,6 +1,6 @@
 # Implementation status
 
-Branch: codex/backend-v2. Original commit: 276d97b. Existing payment working-tree changes have been preserved. The verified Phase 1–2 foundation was published at commit 4634af8f. The source is updated through Phase 8. No deployment has been performed. Prior auth/payment work was carried forward through the domain refactor.
+Branch: codex/backend-v2. Original commit: 276d97b. Existing payment working-tree changes have been preserved. The verified Phase 1–2 foundation was published at commit 4634af8f. The source is updated through Phase 9. No deployment has been performed. Prior auth/payment work was carried forward through the domain refactor.
 
 | Task | Priority | Status | Verification evidence and remaining limitations |
 |---|---|---|---|
@@ -13,6 +13,6 @@ Branch: codex/backend-v2. Original commit: 276d97b. Existing payment working-tre
 | P6-TESTING | P1 | Verified | 137 tests passed, 31 used real MySQL, four Docker tests skipped with equivalent local coverage. JaCoCo: 95.70% lines, 95.68% instructions, 85.54% branches and 94.40% methods. All 80% bundle gates passed. |
 | P7-OPERATIONS | P1 | Verified and published | OPS-01 depends on DB-01 and TEST-01. JAR smoke, fresh restore, catalog load, CI lint and Compose configuration passed. [Hosted verification](https://github.com/AbdulrhmanHelmy/SpringBootEcommerceAPI/actions/runs/51592778377) passed tests, coverage, OSV, image build, Compose startup, backend journey and cleanup. |
 | P8-INTEGRATION | P2 | Verified | FE-01 depends on P1–P7. Exported 66 versioned paths and repeated the seeded MySQL journey. See docs/api/INTEGRATION.md. Live provider calls excluded. |
-| P9-RELEASE | P2 | Pending | Depends on all prior acceptance criteria |
+| P9-RELEASE | P2 | Release candidate | REL-01 depends on FE-01. Local JAR journey and MySQL restore passed. Require green main workflow and image artifact per docs/project/RELEASE.md. |
 
 Dependencies and acceptance criteria are in ROADMAP.md and issue-specific criteria and verification updates are in ISSUE_REGISTER.md. See docs/project/PHASE_6_REPORT.md, docs/testing/PHASE_6_TEST_REPORT.md and docs/project/PHASE_7_REPORT.md for verification results; Phase 1 reports retain historical evidence.
