@@ -18,6 +18,10 @@ flowchart LR
 
 Controllers map HTTP requests to validated DTOs and service operations. Domain services enforce transactional rules, and Flyway owns the MySQL schema. The generated OpenAPI documentation is available at `/api/swagger-ui/index.html` when running locally with the example context path.
 
+## Backend operations
+
+See the [operations guide](docs/deployment/OPERATIONS_GUIDE.md) for Compose setup, native runtime, health probes, admin metrics, scenario scripts and isolated recovery. [Operations evidence](docs/project/PHASE_7_REPORT.md) records results.
+
 ## Development configuration
 
 The development branch is codex/backend-v2. Use the Maven wrapper with Java 21.

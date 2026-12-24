@@ -1,0 +1,46 @@
+name: ecommerce-backend
+services:
+  mysql:
+    image: mysql:8.4.13@sha256:40cbe63f35f4ebcf8261d4bf3eceabce8a7d0043fef38b36315206a0c91a60ea
+    environment:
+      MYSQL_DATABASE: ecommerce_dev
+      MYSQL_USER: ${ECOMMERCE_DB_USERNAME:?Set ECOMMERCE_DB_USERNAME}
+      MYSQL_PASSWORD: ${ECOMMERCE_DB_PASSWORD:?Set ECOMMERCE_DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+  api:
+    image: ecommerce-api:local
+    build: .
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      ECOMMERCE_DB_URL: jdbc:mysql://mysql:3306/ecommerce_dev
+      ECOMMERCE_DB_USERNAME: ${ECOMMERCE_DB_USERNAME:?Set ECOMMERCE_DB_USERNAME}
+      ECOMMERCE_DB_PASSWORD: ${ECOMMERCE_DB_PASSWORD:?Set ECOMMERCE_DB_PASSWORD}
+      ECOMMERCE_SECURITY_JWT_SECRET: ${ECOMMERCE_SECURITY_JWT_SECRET:?Set signing secret}
+      ECOMMERCE_SECURITY_ALLOWED_ORIGINS: ${ECOMMERCE_SECURITY_ALLOWED_ORIGINS:-http://localhost:3000}
+      ECOMMERCE_SECURITY_ACCOUNT_URL: ${ECOMMERCE_SECURITY_ACCOUNT_URL:-}
+      ECOMMERCE_CLOUDINARY_URL: ${ECOMMERCE_CLOUDINARY_URL:?Set cloud configuration}
+      ECOMMERCE_MAIL_HOST: ${ECOMMERCE_MAIL_HOST:?Set mail host}
+      ECOMMERCE_MAIL_PORT: ${ECOMMERCE_MAIL_PORT:-587}
+      ECOMMERCE_MAIL_USERNAME: ${ECOMMERCE_MAIL_USERNAME:?Set mail username}
+      ECOMMERCE_MAIL_PASSWORD: ${ECOMMERCE_MAIL_PASSWORD:?Set mail password}
+      ECOMMERCE_SEED_ENABLED: ${ECOMMERCE_SEED_ENABLED:-false}
+      ECOMMERCE_SEED_ADMIN_PASSWORD: ${ECOMMERCE_SEED_ADMIN_PASSWORD:-}
+      ECOMMERCE_SEED_CUSTOMER_PASSWORD: ${ECOMMERCE_SEED_CUSTOMER_PASSWORD:-}
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./config/application.example.properties:/app/config/application.properties:ro
+    restart: unless-stopped
+volumes:
+  mysql-data:

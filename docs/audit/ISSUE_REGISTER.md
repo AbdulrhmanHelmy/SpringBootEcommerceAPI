@@ -137,3 +137,9 @@ The existing database is untouched. Core domain invariants, provider compensatio
 | ID | Status | Evidence and remaining limitations |
 |---|---|---|
 | TEST-01 | Verified | 141 discovered tests: 137 passed, 0 failures, 0 errors, 4 Docker-only cases skipped; equivalent MySQL cases passed locally. JaCoCo across all 144 application classes: 95.70% lines, 95.68% instructions, 85.54% branches, 94.40% methods. Coverage profile checks 80% line, instruction and branch coverage. The complete suite, database constraints, concurrent operations, failure recovery and four regression fixes are documented in PHASE_6_TEST_REPORT.md. |
+
+## Operations verification
+
+| Task | Priority | Dependencies | Acceptance and evidence | Limitations |
+|---|---|---|---|---|
+| OPS-01 | P1 | DB-01, TEST-01 | Reproducible environment, CI, health, metrics, scans, load testing and backup recovery. Maven verification, JAR journey, load and fresh restore passed. See PHASE_7_REPORT.md. | Docker unavailable locally. Hosted image and workflow run pending. |

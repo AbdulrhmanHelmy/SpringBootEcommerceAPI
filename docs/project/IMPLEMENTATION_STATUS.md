@@ -1,6 +1,6 @@
 # Implementation status
 
-Branch: codex/backend-v2. Original commit: 276d97b. Existing payment working-tree changes have been preserved. The verified Phase 1–2 foundation was published at commit 4634af8f. The source is updated through Phase 6. No deployment has been performed. Prior auth/payment work was carried forward through the domain refactor.
+Branch: codex/backend-v2. Original commit: 276d97b. Existing payment working-tree changes have been preserved. The verified Phase 1–2 foundation was published at commit 4634af8f. The source is updated through Phase 7. No deployment has been performed. Prior auth/payment work was carried forward through the domain refactor.
 
 | Task | Priority | Status | Verification evidence and remaining limitations |
 |---|---|---|---|
@@ -11,7 +11,7 @@ Branch: codex/backend-v2. Original commit: 276d97b. Existing payment working-tre
 | P4-DOMAINS | P0 | Verified and merged | Commerce workflows, concurrent checkout and cancellation, COD/demo payments, returns, inventory, catalog, image cleanup, customer profile and address operations. 41 tests passed, 24 used real MySQL, four Docker tests skipped; 171 OSV coordinates with zero matches. Provider sandbox and signed webhooks require external account configuration. |
 | P5-ADVANCED | P2 | Verified and published | Durable notification outbox, inbox, scheduled jobs, retry/dead-letter processing, audit and reporting; infrastructure decision documented in ADR-006. 44 tests passed (27 real-MySQL), 4 corresponding Docker tests skipped; 171 OSV coordinates with zero matches. |
 | P6-TESTING | P1 | Verified | 137 tests passed, 31 used real MySQL, four Docker tests skipped with equivalent local coverage. JaCoCo: 95.70% lines, 95.68% instructions, 85.54% branches and 94.40% methods. All 80% bundle gates passed. |
-| P7-OPERATIONS | P1 | Awaiting approval | Reproducible deployment, CI, observability, load testing and backup/recovery |
+| P7-OPERATIONS | P1 | Local checks verified; container gate pending | OPS-01 depends on DB-01 and TEST-01. JAR smoke, fresh restore, catalog load, CI lint and Compose configuration passed. Hosted container run pending. |
 | P8-INTEGRATION | P2 | Pending | Frontend implementation separately gated |
 | P9-RELEASE | P2 | Pending | Depends on all prior acceptance criteria |
 

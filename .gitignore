@@ -44,3 +44,8 @@ Thumbs.db
 application.properties
 application.yml
 application.yaml
+.env
+.env.local
+/config/application-*.properties
+!/config/application-*.example.properties
+/backups/

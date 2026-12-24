@@ -3,6 +3,7 @@ package com.helmy.ecommerce.contract;
 import com.cloudinary.Cloudinary;
 import com.cloudinary.Uploader;
 import com.helmy.ecommerce.auth.SessionService;
+import com.helmy.ecommerce.configuration.DevelopmentSeed;
 import com.helmy.ecommerce.notification.NotificationDelivery;
 import com.helmy.ecommerce.notification.NotificationOutboxService;
 import com.helmy.ecommerce.notification.NotificationType;
@@ -765,6 +766,34 @@ class ApiContractIntegrationTest {
                 .header("Access-Control-Request-Headers", "Authorization, Content-Type, Idempotency-Key"))
                 .andExpect(status().isOk()).andExpect(header().string("Access-Control-Allow-Origin", "https://store.example.test"))
                 .andExpect(header().string("Access-Control-Allow-Headers", org.hamcrest.Matchers.containsStringIgnoringCase("Idempotency-Key")));
+    }
+
+    @Test
+    void healthProbesAreSafeAndMetricsRequireAdministrator() throws Exception {
+        String admin = token(Role.ADMIN);
+        String customer = token(Role.USER);
+        for (String path : new String[]{"/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness"}) {
+            mvc.perform(get(path)).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("UP"))
+                    .andExpect(jsonPath("$.components").doesNotExist());
+        }
+        mvc.perform(get("/actuator/metrics")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/actuator/metrics").header("Authorization", bearer(customer))).andExpect(status().isForbidden());
+        mvc.perform(get("/actuator/metrics").header("Authorization", bearer(admin))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.names").isArray());
+        mvc.perform(get("/actuator/env").header("Authorization", bearer(admin))).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void developmentSeedIsRepeatableAndRefusesOtherSchemas() {
+        var seed = new DevelopmentSeed(jdbc, encoder, "ecommerce_phase1_test", "fixture admin password", "fixture customer password");
+        new TransactionTemplate(transactions).executeWithoutResult(status -> seed.run(null));
+        new TransactionTemplate(transactions).executeWithoutResult(status -> seed.run(null));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM user WHERE email IN ('demo.admin@example.test','demo.customer@example.test')", Long.class)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM product WHERE sku IN ('DEMO-BOOK-001','DEMO-BOOK-002')", Long.class)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM inventory_movement m JOIN product p ON p.id=m.product_id WHERE p.sku='DEMO-BOOK-001' AND m.reason='INITIAL'", Long.class)).isEqualTo(1);
+        assertThat(encoder.matches("fixture admin password", jdbc.queryForObject("SELECT password FROM user WHERE email='demo.admin@example.test'", String.class))).isTrue();
+        var wrong = new DevelopmentSeed(jdbc, encoder, "production", "fixture admin password", "fixture customer password");
+        assertThatThrownBy(() -> wrong.run(null)).isInstanceOf(IllegalStateException.class);
     }
 
     private long createCategory(String admin, String name) throws Exception {
