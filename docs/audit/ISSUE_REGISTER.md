@@ -143,3 +143,9 @@ The existing database is untouched. Core domain invariants, provider compensatio
 | Task | Priority | Dependencies | Acceptance and evidence | Limitations |
 |---|---|---|---|---|
 | OPS-01 | P1 | DB-01, TEST-01 | Reproducible environment, CI, health, metrics, scans, load testing and backup recovery. Maven verification, JAR journey, load and fresh restore passed. See PHASE_7_REPORT.md. | Verified on [GitHub Actions](https://github.com/AbdulrhmanHelmy/SpringBootEcommerceAPI/actions/runs/51592778377) after replacing JJWT. Local Docker unavailable. Load figures cover loopback only. |
+
+### Phase 8 verification
+
+| ID | Priority | Dependencies | Acceptance and evidence | Limitations |
+|---|---|---|---|---|
+| FE-01 | P2 | P1–P7 | Verified 66 canonical paths plus 66 aliases from the running JAR. Seed repeatability, login, refresh, admin processing, customer history, refund and inventory reconciliation passed on MySQL. See docs/api/INTEGRATION.md. | Cloudinary and SMTP use fixtures. |
