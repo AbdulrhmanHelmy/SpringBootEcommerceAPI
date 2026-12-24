@@ -1,6 +1,6 @@
 # Ecommerce API
 
-Java 21 and Spring Boot 4.1.4 ecommerce backend being developed into version 2.0. The original project includes catalog, account registration, cart, favourites, coupons, checkout and demonstration payment operations. Phases 1–6 implement authentication, domain-oriented modules, a typed versioned API, database migrations, core commerce workflows, reliable notifications, audit, business reporting and comprehensive verification. The [earlier EcommerceSpringBoot project](https://github.com/AbdulrhmanHelmy/EcommerceSpringBoot) is the initial portfolio implementation.
+Java 21 and Spring Boot 4.1.4 ecommerce backend being developed into version 2.0. The original project includes catalog, account registration, cart, favourites, coupons, checkout and demonstration payment operations. Phases 1–7 implement authentication, domain-oriented modules, a typed versioned API, database migrations, core commerce workflows, reliable notifications, audit, business reporting verification and reproducible backend operations. The [earlier EcommerceSpringBoot project](https://github.com/AbdulrhmanHelmy/EcommerceSpringBoot) is the initial portfolio implementation.
 
 ## Architecture
 
@@ -45,6 +45,7 @@ The real-MySQL security suite is enabled by the dedicated test database environm
 - [Database migration](docs/deployment/DATABASE_MIGRATION.md)
 - [Version 1 API reference](docs/api/API_REFERENCE.md)
 - [API error contract](docs/api/ERROR_CONTRACT.md)
+- [Phase 7 operations evidence](docs/project/PHASE_7_REPORT.md)
 - [Phase 6 completion report](docs/project/PHASE_6_REPORT.md)
 - [Phase 6 tests and coverage](docs/testing/PHASE_6_TEST_REPORT.md)
 - [Phase 5 completion report](docs/project/PHASE_5_REPORT.md)

@@ -15,4 +15,4 @@ Branch: codex/backend-v2. Original commit: 276d97b. Existing payment working-tre
 | P8-INTEGRATION | P2 | Pending | Frontend implementation separately gated |
 | P9-RELEASE | P2 | Pending | Depends on all prior acceptance criteria |
 
-Dependencies and acceptance criteria are in ROADMAP.md and issue-specific criteria and verification updates are in ISSUE_REGISTER.md. See docs/project/PHASE_6_REPORT.md and docs/testing/PHASE_6_TEST_REPORT.md for current results; Phase 1 reports retain historical evidence.
+Dependencies and acceptance criteria are in ROADMAP.md and issue-specific criteria and verification updates are in ISSUE_REGISTER.md. See docs/project/PHASE_6_REPORT.md and docs/testing/PHASE_6_TEST_REPORT.md and docs/project/PHASE_7_REPORT.md for verification results; Phase 1 reports retain historical evidence.
