@@ -142,4 +142,4 @@ The existing database is untouched. Core domain invariants, provider compensatio
 
 | Task | Priority | Dependencies | Acceptance and evidence | Limitations |
 |---|---|---|---|---|
-| OPS-01 | P1 | DB-01, TEST-01 | Reproducible environment, CI, health, metrics, scans, load testing and backup recovery. Maven verification, JAR journey, load and fresh restore passed. See PHASE_7_REPORT.md. | Docker unavailable locally. Hosted image and workflow run pending. |
+| OPS-01 | P1 | DB-01, TEST-01 | Reproducible environment, CI, health, metrics, scans, load testing and backup recovery. Maven verification, JAR journey, load and fresh restore passed. See PHASE_7_REPORT.md. | Verified on [GitHub Actions](https://github.com/AbdulrhmanHelmy/SpringBootEcommerceAPI/actions/runs/51592778377) after replacing JJWT. Local Docker unavailable. Load figures cover loopback only. |
