@@ -48,3 +48,39 @@ mysql --login-path=restore --database=ecommerce_restore_test < fresh-backup.sql
 ```
 
 Create a fresh restore database on a separate isolated instance first. Reject any destination with existing tables. Check Flyway history, order counts and values by currency, stock movements, notification counts and ownership. Rehearse startup with jobs and outbound integrations disabled. Revoke restored sessions and reconcile financial records and event leases before cutover. A failed restore requires a new empty target. Measure recovery objectives for the actual environment before promising a service level.
+
+## EthioDeploy Free Tier
+
+Select codex/backend-v2, repository root, Dockerfile build, image entrypoint, Java 21, 256 MiB and HTTP port 3000. Remove stale configuration paths and loopback bind overrides. The embedded template supplies the base settings. For this image set SPRING_PROFILES_ACTIVE=prod and explicitly disable API documentation with SPRINGDOC_APIDOCS_ENABLED=false and SPRINGDOC_SWAGGERUI_ENABLED=false because the native production overlay is external.
+
+| Dashboard variable | Value or requirement |
+|---|---|
+| PORT | 3000 (native fallback 8080, Compose explicitly selects 8080) |
+| SPRING_CONFIG_LOCATION | file:/app/config/application.properties |
+| ECOMMERCE_DB_URL | jdbc:mysql://HOST:3306/SCHEMA?sslMode=VERIFY_IDENTITY using the Enzonic DNS name and assigned port |
+| ECOMMERCE_DB_USERNAME, ECOMMERCE_DB_PASSWORD | Dedicated schema credentials with migration privileges. Allow hosting egress and provision a trusted CA chain. |
+| ECOMMERCE_SECURITY_JWT_SECRET | Standard Base64 of at least 32 random bytes. JwtService decodes and checks length on startup. |
+| ECOMMERCE_SECURITY_ALLOWED_ORIGINS | Comma-separated exact browser origins or empty until integration |
+| ECOMMERCE_SECURITY_ACCOUNT_URL | Optional HTTPS account page, omit until available |
+| ECOMMERCE_CLOUDINARY_URL | Private Cloudinary connection URL |
+| ECOMMERCE_MAIL_HOST, ECOMMERCE_MAIL_PORT | smtp.gmail.com and 587 with required STARTTLS |
+| ECOMMERCE_MAIL_USERNAME, ECOMMERCE_MAIL_PASSWORD | Gmail address and app password |
+| ECOMMERCE_SEED_ENABLED | false. Omit both demo passwords. |
+
+Rehearse V1 through V4 on disposable MySQL first. Confirm provider version, DDL privileges and TLS connectivity before following the migration procedure. Hibernate validates the migrated schema. Back up and test restoration before rollout.
+
+Use a private runtime env file outside the checkout with disposable credentials and an empty isolated schema. Run from a clean checkout.
+
+    docker build -t ecommerce:trial .
+    docker run --rm --entrypoint cat ecommerce:trial /app/config/application.properties | diff config/application.example.properties -
+    docker run -d --name ecommerce-trial --memory=256m --memory-swap=256m --env-file ../trial.env -p 127.0.0.1:3000:3000 ecommerce:trial
+    curl -fsS http://127.0.0.1:3000/api/actuator/health/readiness
+    curl -fsS http://127.0.0.1:3000/api/actuator/health/liveness
+    docker stats ecommerce-trial
+    docker exec ecommerce-trial cat /sys/fs/cgroup/memory.peak
+
+Configure anonymous HTTP GET readiness every 30 seconds with 5 seconds timeout, 180 seconds startup grace and three retries. Expect HTTP 200 and UP without details. Readiness includes MySQL. Use liveness for process checks. Inspect image layers with a secret scanner before promotion and check Flyway history for four successful versions.
+
+For missing resources check dashboard location overrides. For 503 check database reachability, CA trust and migration status. For exit 137 check OOMKilled and cgroup peak during startup, uploads and concurrent requests. The 96 MiB heap leaves native allocations, metaspace and buffers outside the heap budget. Serial GC and limited threads reduce overhead. Monitor job delays with one scheduler and connection waits with four connections. Retain eager schema validation.
+
+For rollback stop traffic and restore the prior verified image digest with its matching environment only after confirming schema compatibility. Otherwise keep traffic paused and rehearse recovery from backup into a separate schema before switching connections.

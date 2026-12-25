@@ -155,3 +155,7 @@ The existing database is untouched. Core domain invariants, provider compensatio
 | ID | Priority | Dependencies | Acceptance and evidence | Limitations |
 |---|---|---|---|---|
 | REL-01 | P2 | FE-01 | Release notes, diagrams, demo, case study and measured results in docs/project/RELEASE.md. [Verified candidate f69ac15](https://github.com/AbdulrhmanHelmy/SpringBootEcommerceAPI/actions/runs/51594700347) passed Maven, OSV, non-root image inspection, Compose startup, smoke and route comparison. Each main push gates its image archive on the same checks. | Disposable deployment only. External providers excluded. |
+
+### OPS-01-E | P0 | EthioDeploy startup
+
+Depends on OPS-01 and external MySQL. Accept after image inspection, clean migrations, anonymous probes on 3000 and measured peak below 256 MiB under load. Static configuration reviewed. Docker verification pending.
