@@ -21,3 +21,13 @@ Dependencies and acceptance criteria are in ROADMAP.md and issue-specific criter
 
 Container configuration and local port override reviewed against the operations guide. Java 21 accepts the JVM flags. Acceptance requires image secret inspection, disposable MySQL startup, public probes on 3000 and measured memory below 256 MiB under load. Open pending Docker and provider verification.
 Offline Maven test passed with 107 successful tests and 37 skipped. Docker CLI unavailable.
+
+### OPS-02 | P0 | Interrupted V2 on Enzonic
+
+Depends on OPS-01, provider inventory and approved recovery target.
+Accept after verified V1–V4, Hibernate validation and HTTP 200 UP on the
+approved candidate. Local MySQL 8.4.13 with Java 21 passed application
+startup (43.424 s), readiness and separate standalone migration with
+Flyway validation. InterruptedMigrationTest passed (1060 and blocked retry).
+External gate open pending original logs, backup review and clone verification.
+See [migration procedure](../deployment/DATABASE_MIGRATION.md).

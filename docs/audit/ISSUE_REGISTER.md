@@ -159,3 +159,13 @@ The existing database is untouched. Core domain invariants, provider compensatio
 ### OPS-01-E | P0 | EthioDeploy startup
 
 Depends on OPS-01 and external MySQL. Accept after image inspection, clean migrations, anonymous probes on 3000 and measured peak below 256 MiB under load. Static configuration reviewed. Docker verification pending.
+
+### OPS-02 | P0 | Interrupted V2 on Enzonic
+
+Depends on OPS-01, provider inventory and approved recovery target.
+Accept after verified V1–V4, Hibernate validation and HTTP 200 UP on the
+approved candidate. Local MySQL 8.4.13 with Java 21 passed application
+startup (43.424 s), readiness and separate standalone migration with
+Flyway validation. InterruptedMigrationTest passed (1060 and blocked retry).
+External gate open pending original logs, backup review and clone verification.
+See [migration procedure](../deployment/DATABASE_MIGRATION.md).
