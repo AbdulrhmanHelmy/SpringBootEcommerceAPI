@@ -169,3 +169,4 @@ startup (43.424 s), readiness and separate standalone migration with
 Flyway validation. InterruptedMigrationTest passed (1060 and blocked retry).
 External gate open pending original logs, backup review and clone verification.
 See [migration procedure](../deployment/DATABASE_MIGRATION.md).
+MAIL-01 | P1 | Open | Requires Brevo tracking controls and authorized inbox. Verify both links arrive intact without tracking and expire after 15 minutes. Mocked API and link tests passed. Live delivery pending.

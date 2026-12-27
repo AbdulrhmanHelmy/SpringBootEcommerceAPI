@@ -31,3 +31,7 @@ The test suite generated the new schema only in a disposable MySQL instance. The
 ## Phase 2 configuration update
 
 Spring Boot 4.1.4 and Hibernate 7 are used. The external local and example profiles set open-in-view to false and multipart limits to 5 MiB per file and 6 MiB per request. The application independently checks the image size and dimensions. Console logging uses Logstash JSON with request correlation, without request bodies or credential values. Existing schema handling remains validate; the legacy database has not been inspected or changed during the upgrade. Phase 3 will establish a compatible reviewed migration.
+
+### NileCircuit account mail
+
+On Rimbra set ECOMMERCE_MAIL_PROVIDER=brevo, BREVO_API_KEY (secret), BREVO_SENDER_EMAIL (verified), BREVO_SENDER_NAME=NileCircuit and ECOMMERCE_SECURITY_ACCOUNT_URL=https://nile-circuit.vercel.app. Append /en for English routes. Remove legacy SMTP settings, keep HTTP wire logging off and disable click rewriting and open tracking through Brevo support before enabling live links. Redeploy and check /api/actuator/health/readiness. Local SMTP uses ECOMMERCE_MAIL_PROVIDER=smtp and the existing mail settings.
